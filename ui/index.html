@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lápiz a Texto</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Top Header Bar -->
+    <header class="header-bar">
+      <div class="header-group left">
+        <button id="btn-lang" class="chip-btn" title="Cambiar idioma (Español / Inglés)">ES</button>
+        <button id="btn-case" class="chip-btn toggle active" title="Formato oración automático (Aa)">Aa</button>
+        <div class="linked-group">
+          <button id="btn-auto" class="chip-btn toggle active" title="Al pausar, añade el texto arriba y limpia el lienzo">Auto +</button>
+          <button id="btn-delay" class="chip-btn" title="Cambiar pausa de Auto + (0.8s / 1.2s / 1.8s)">1.2s</button>
+        </div>
+        <button id="btn-keep" class="chip-btn toggle active" title="Volver a mostrar el panel tras enviar texto o teclas">Fijo</button>
+      </div>
+
+      <div class="header-title">
+        <span class="title-main">Lápiz a Texto</span>
+        <span id="status-subtitle" class="title-sub">Listo</span>
+      </div>
+
+      <div class="header-group right">
+        <button id="btn-font" class="icon-btn" title="Tamaño de letra (14 / 16 / 19 / 22 / 26)">A16</button>
+        <div class="popover-anchor">
+          <button id="btn-history" class="icon-btn" title="Historial de los últimos 10 envíos">🕒</button>
+          <div id="popover-history" class="popover hidden"></div>
+        </div>
+        <div class="popover-anchor">
+          <button id="btn-snippets" class="icon-btn" title="Frases rápidas / plantillas (★)">★</button>
+          <div id="popover-snippets" class="popover hidden"></div>
+        </div>
+        <button id="btn-compact" class="icon-btn" title="Alternar modo compacto">◱</button>
+      </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="main-content">
+      <!-- 1) Editable Text Box + Side Tools -->
+      <section class="text-row">
+        <div class="card text-card">
+          <textarea
+            id="phrase-input"
+            class="phrase-box"
+            rows="3"
+            spellcheck="false"
+            placeholder="El texto reconocido aparecerá aquí…"
+          ></textarea>
+        </div>
+        <div class="side-tools">
+          <button id="btn-del-word" class="side-tool" title="Borrar última palabra (o gesto rápido ←)">⌫</button>
+          <button id="btn-fmt-case" class="side-tool" title="Normalizar mayúsculas de todo el cuadro">Aa</button>
+          <button id="btn-clear-text" class="side-tool" title="Vaciar cuadro de texto">🗑</button>
+        </div>
+      </section>
+
+      <!-- 2) Candidate Suggestions + Punctuation Strip -->
+      <section class="cand-row">
+        <div id="cand-list" class="cand-list">
+          <span class="dim-hint">Sugerencias…</span>
+        </div>
+        <div class="linked-group punct-strip">
+          <button class="punct-btn" data-punct=", " title="Agregar coma">,</button>
+          <button class="punct-btn" data-punct=". " title="Agregar punto">.</button>
+          <button class="punct-btn" data-punct="? " title="Agregar signo de interrogación">?</button>
+          <button class="punct-btn" data-punct="! " title="Agregar exclamación">!</button>
+          <button class="punct-btn" data-punct="&#10;" title="Salto de línea">↵</button>
+        </div>
+      </section>
+
+      <!-- 3) Pressure-Sensitive Handwriting Canvas -->
+      <section class="card canvas-card">
+        <div class="auto-bar-track">
+          <div id="auto-bar-fill" class="auto-bar-fill"></div>
+        </div>
+        <div class="canvas-wrap">
+          <canvas id="ink-canvas"></canvas>
+          <div id="canvas-placeholder" class="canvas-placeholder">
+            Escribe aquí con el lápiz… · trazo rápido ← borra última palabra
+          </div>
+        </div>
+      </section>
+
+      <!-- 4) Bottom Action Bar -->
+      <footer class="bottom-bar">
+        <button id="btn-undo" class="flat-btn" title="Borrar último trazo del lienzo">Deshacer</button>
+        <button id="btn-clear-canvas" class="flat-btn" title="Limpiar el lienzo">Limpiar</button>
+        <button id="btn-add" class="flat-btn" title="Añadir lo escrito al cuadro superior">+ Añadir</button>
+
+        <div class="spacer"></div>
+
+        <div class="popover-anchor">
+          <button id="btn-keys" class="flat-btn" title="Enviar teclas directas a la otra ventana">Teclas</button>
+          <div id="popover-keys" class="popover popover-keys hidden">
+            <button class="key-btn" data-key="backspace" data-label="⌫" title="Backspace">⌫</button>
+            <button class="key-btn" data-key="tab" data-label="⇥ Tab" title="Tab">⇥ Tab</button>
+            <button class="key-btn" data-key="enter" data-label="↵ Enter" title="Enter">↵ Enter</button>
+            <button class="key-btn" data-key="left" data-label="←" title="Flecha izquierda">←</button>
+            <button class="key-btn" data-key="right" data-label="→" title="Flecha derecha">→</button>
+            <button class="key-btn" data-key="escape" data-label="Esc" title="Escape">Esc</button>
+          </div>
+        </div>
+
+        <button id="btn-copy" class="action-btn" title="Copiar al portapapeles (Ctrl+V)">Copiar</button>
+        <button id="btn-send" class="action-btn" title="Insertar texto en la ventana activa (Ctrl+Enter)">Enviar</button>
+        <button id="btn-send-enter" class="primary-btn" title="Insertar texto y pulsar Enter (Ctrl+Shift+Enter)">Enviar + ↵</button>
+      </footer>
+    </main>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

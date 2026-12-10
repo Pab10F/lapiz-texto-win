@@ -1,0 +1,13 @@
+# Rust / Tauri build artifacts
+/src-tauri/target/
+/src-tauri/gen/
+
+# Node dependencies
+/node_modules/
+package-lock.json
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+*.log
+.vscode/

@@ -1,0 +1,14 @@
+{
+  "name": "lapiz-texto-win",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Lápiz a Texto para Windows — escritura a mano con lápiz óptico a texto en todo el sistema (Rust + Tauri v2)",
+  "scripts": {
+    "tauri": "tauri",
+    "dev": "tauri dev",
+    "build": "tauri build"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.5.0"
+  }
+}
