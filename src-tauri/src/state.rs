@@ -41,8 +41,8 @@ impl Default for AppState {
             sentence_case: true,
             expanded_mode: false,
             font_size: 16,
-            bar_size: [680, 235],
-            expanded_size: [760, 380],
+            bar_size: [680, 260],
+            expanded_size: [760, 390],
             history: Vec::new(),
             snippets: Vec::new(),
         }

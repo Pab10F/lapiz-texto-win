@@ -98,7 +98,7 @@ pub fn is_swipe_left_delete_gesture(stroke: &[StrokePoint]) -> bool {
     let dx = last.x - first.x;
     let dt = last.t - first.t;
 
-    if dx > -95.0 || dt > 680.0 {
+    if dx > -75.0 || dt > 720.0 {
         return false;
     }
 

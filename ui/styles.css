@@ -59,8 +59,9 @@ html, body {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 6px 10px 4px;
-  min-height: 34px;
+  padding: 5px 10px 4px;
+  min-height: 32px;
+  flex-shrink: 0;
   border-bottom: 1px solid rgba(255, 255, 255, 0.06);
 }
 
@@ -276,6 +277,7 @@ button:active {
   align-items: center;
   gap: 6px;
   min-height: 28px;
+  flex-shrink: 0;
 }
 
 .cand-list {
@@ -333,7 +335,7 @@ button:active {
 /* Canvas */
 .canvas-card {
   flex: 1;
-  min-height: 92px;
+  min-height: 64px;
   display: flex;
   flex-direction: column;
   background: var(--bg-canvas);
@@ -385,6 +387,8 @@ button:active {
   display: flex;
   align-items: center;
   gap: 5px;
+  flex-shrink: 0;
+  padding-top: 2px;
 }
 
 .spacer {
