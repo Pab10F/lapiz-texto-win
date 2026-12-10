@@ -178,6 +178,31 @@ fn set_window_pos(app: AppHandle, x: i32, y: i32) {
     }
 }
 
+#[tauri::command]
+fn get_window_size(app: AppHandle) -> Option<(i32, i32)> {
+    #[cfg(windows)]
+    if let Some(win) = app.get_webview_window("main") {
+        if let Ok(raw) = win.hwnd() {
+            return win_overlay::get_window_size(win_overlay::hwnd_from_raw(raw.0 as isize));
+        }
+    }
+    None
+}
+
+#[tauri::command]
+fn set_window_size(app: AppHandle, w: i32, h: i32) {
+    #[cfg(windows)]
+    if let Some(win) = app.get_webview_window("main") {
+        if let Ok(raw) = win.hwnd() {
+            win_overlay::set_window_size_no_activate(
+                win_overlay::hwnd_from_raw(raw.0 as isize),
+                w,
+                h,
+            );
+        }
+    }
+}
+
 fn show_main_no_activate(app: &AppHandle) {
     if let Some(win) = app.get_webview_window("main") {
         #[cfg(windows)]
@@ -285,6 +310,8 @@ pub fn run() {
             hide_window,
             get_window_pos,
             set_window_pos,
+            get_window_size,
+            set_window_size,
         ])
         .run(tauri::generate_context!())
         .expect("error al iniciar Lápiz a Texto");

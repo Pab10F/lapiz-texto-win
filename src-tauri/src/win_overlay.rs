@@ -262,3 +262,43 @@ pub fn set_window_pos_no_activate(hwnd: HWND, x: i32, y: i32) {
         let _ = SetWindowPos(hwnd, HWND_TOPMOST, x, y, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE);
     }
 }
+
+/// Gets the physical width and height of `hwnd`.
+#[cfg(windows)]
+pub fn get_window_size(hwnd: HWND) -> Option<(i32, i32)> {
+    use windows::Win32::UI::WindowsAndMessaging::GetWindowRect;
+
+    // SAFETY: `hwnd` is a valid top-level window handle.
+    unsafe {
+        let mut rect = RECT::default();
+        if GetWindowRect(hwnd, &mut rect).is_ok() {
+            Some((rect.right - rect.left, rect.bottom - rect.top))
+        } else {
+            None
+        }
+    }
+}
+
+/// Smoothly resizes `hwnd` in physical pixels without stealing focus or moving its top-left corner.
+#[cfg(windows)]
+pub fn set_window_size_no_activate(hwnd: HWND, w: i32, h: i32) {
+    use windows::Win32::UI::WindowsAndMessaging::{
+        SetWindowPos, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE,
+    };
+
+    let clamped_w = w.clamp(480, 2400);
+    let clamped_h = h.clamp(235, 1400);
+
+    // SAFETY: `hwnd` is a valid top-level window handle.
+    unsafe {
+        let _ = SetWindowPos(
+            hwnd,
+            HWND_TOPMOST,
+            0,
+            0,
+            clamped_w,
+            clamped_h,
+            SWP_NOMOVE | SWP_NOACTIVATE,
+        );
+    }
+}

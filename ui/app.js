@@ -18,8 +18,8 @@ let state = {
   sentence_case: true,
   expanded_mode: false,
   font_size: 16,
-  bar_size: [680, 235],
-  expanded_size: [760, 380],
+  bar_size: [680, 275],
+  expanded_size: [760, 410],
   history: [],
   snippets: [],
 };
@@ -90,12 +90,11 @@ async function persistState() {
 function rememberCurrentSize() {
   const w = Math.round(window.innerWidth);
   const h = Math.round(window.innerHeight);
-  if (w >= 460 && h >= 175) {
-    if (state.expanded_mode) {
-      state.expanded_size = [w, h];
-    } else {
-      state.bar_size = [w, h];
-    }
+  const isExpanded = state.expanded_mode || !state.live_mode;
+  if (isExpanded && w >= 540 && h >= 340) {
+    state.expanded_size = [w, h];
+  } else if (!isExpanded && w >= 500 && h >= 235) {
+    state.bar_size = [w, h];
   }
 }
 
@@ -233,6 +232,86 @@ function endDrag(ev) {
 
 dragBar.addEventListener("pointerup", endDrag);
 dragBar.addEventListener("pointercancel", endDrag);
+
+// ============================================================
+// Smooth Stylus & Mouse Resizing (rAF-throttled Win32 SetWindowPos)
+// ============================================================
+let resizeState = null;
+let resizeRafPending = false;
+let pendingResizeDims = null;
+
+function bindResizeHandle(el, mode) {
+  el.addEventListener("pointerdown", async (ev) => {
+    if (ev.button !== 0 && ev.pointerType === "mouse") return;
+    ev.stopPropagation();
+    el.setPointerCapture(ev.pointerId);
+    const sz = await invoke("get_window_size").catch(() => null);
+    if (!sz) return;
+    const dpr = window.devicePixelRatio || 1;
+    const isExpanded = state.expanded_mode || !state.live_mode;
+    resizeState = {
+      pointerId: ev.pointerId,
+      mode,
+      startScreenX: ev.screenX,
+      startScreenY: ev.screenY,
+      startW: sz[0],
+      startH: sz[1],
+      minW: Math.round((isExpanded ? 540 : 500) * dpr),
+      minH: Math.round((isExpanded ? 340 : 235) * dpr),
+      dpr,
+    };
+  });
+
+  el.addEventListener("pointermove", (ev) => {
+    if (!resizeState || ev.pointerId !== resizeState.pointerId) return;
+    const dx = Math.round((ev.screenX - resizeState.startScreenX) * resizeState.dpr);
+    const dy = Math.round((ev.screenY - resizeState.startScreenY) * resizeState.dpr);
+    const newW =
+      resizeState.mode === "bottom"
+        ? resizeState.startW
+        : Math.max(resizeState.minW, resizeState.startW + dx);
+    const newH =
+      resizeState.mode === "right"
+        ? resizeState.startH
+        : Math.max(resizeState.minH, resizeState.startH + dy);
+    pendingResizeDims = [newW, newH];
+    if (!resizeRafPending) {
+      resizeRafPending = true;
+      requestAnimationFrame(() => {
+        resizeRafPending = false;
+        if (pendingResizeDims) {
+          const [w, h] = pendingResizeDims;
+          invoke("set_window_size", { w, h }).catch(() => {});
+        }
+      });
+    }
+  });
+
+  const endResize = (ev) => {
+    if (!resizeState || ev.pointerId !== resizeState.pointerId) return;
+    resizeState = null;
+    pendingResizeDims = null;
+    rememberCurrentSize();
+    persistState();
+  };
+  el.addEventListener("pointerup", endResize);
+  el.addEventListener("pointercancel", endResize);
+}
+
+bindResizeHandle(document.getElementById("resize-right"), "right");
+bindResizeHandle(document.getElementById("resize-bottom"), "bottom");
+bindResizeHandle(document.getElementById("resize-corner"), "corner");
+
+// Fluid 60fps canvas redraw on resize
+let canvasResizeRaf = null;
+const canvasObserver = new ResizeObserver(() => {
+  if (canvasResizeRaf !== null) return;
+  canvasResizeRaf = requestAnimationFrame(() => {
+    canvasResizeRaf = null;
+    resizeCanvas();
+  });
+});
+canvasObserver.observe(canvas.parentElement);
 
 // ============================================================
 // Canvas Rendering (Notebook Guidelines + Pressure Ink Curves)

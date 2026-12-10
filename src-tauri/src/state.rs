@@ -43,8 +43,8 @@ impl Default for AppState {
             sentence_case: true,
             expanded_mode: false,
             font_size: 16,
-            bar_size: [680, 260],
-            expanded_size: [760, 390],
+            bar_size: [680, 275],
+            expanded_size: [760, 410],
             history: Vec::new(),
             snippets: Vec::new(),
         }
@@ -66,10 +66,10 @@ impl AppState {
             self.dock_mode = "cursor".to_string();
         }
         self.bg_opacity = self.bg_opacity.min(100);
-        self.bar_size[0] = self.bar_size[0].clamp(460, 1800);
-        self.bar_size[1] = self.bar_size[1].clamp(175, 420);
+        self.bar_size[0] = self.bar_size[0].clamp(500, 1800);
+        self.bar_size[1] = self.bar_size[1].clamp(235, 520);
         self.expanded_size[0] = self.expanded_size[0].clamp(540, 2200);
-        self.expanded_size[1] = self.expanded_size[1].clamp(280, 1000);
+        self.expanded_size[1] = self.expanded_size[1].clamp(340, 1000);
         self.history.truncate(10);
         self.snippets.truncate(20);
     }
