@@ -17,6 +17,7 @@
       </div>
 
       <div class="bar-right">
+        <button id="btn-glass" class="micro-btn" title="Alternar lienzo 100% transparente (0% fondo) / normal">◐</button>
         <div class="popover-anchor">
           <button id="btn-keys" class="micro-btn" title="Teclas directas (⌫, Tab, Enter, ←, →, Esc)">⌨</button>
           <div id="popover-keys" class="popover popover-keys hidden">
@@ -72,6 +73,10 @@
             <div class="setting-row">
               <span>Auto-transparencia (Ghost)</span>
               <button id="opt-ghost" class="chip-btn toggle active">Activo</button>
+            </div>
+            <div class="setting-row slider-row">
+              <span>Opacidad fondo (<strong id="opt-opacity-val">55%</strong>)</span>
+              <input id="opt-opacity" type="range" min="0" max="100" step="5" value="55" />
             </div>
             <div class="setting-row">
               <span>Posición automática</span>

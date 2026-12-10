@@ -12,6 +12,7 @@ let state = {
   auto_show_stylus: true,
   auto_hide_outside: true,
   ghost_idle: true,
+  bg_opacity: 55,
   dock_mode: "cursor",
   keep_open: true,
   sentence_case: true,
@@ -49,6 +50,7 @@ const placeholderEl = document.getElementById("canvas-placeholder");
 const autoBarFill = document.getElementById("auto-bar-fill");
 
 const btnLive = document.getElementById("btn-live");
+const btnGlass = document.getElementById("btn-glass");
 const btnExpand = document.getElementById("btn-expand");
 const popHistory = document.getElementById("popover-history");
 const popSnippets = document.getElementById("popover-snippets");
@@ -63,6 +65,8 @@ const optDelay = document.getElementById("opt-delay");
 const optStylus = document.getElementById("opt-stylus");
 const optAutohide = document.getElementById("opt-autohide");
 const optGhost = document.getElementById("opt-ghost");
+const optOpacity = document.getElementById("opt-opacity");
+const optOpacityVal = document.getElementById("opt-opacity-val");
 const optDock = document.getElementById("opt-dock");
 const optKeep = document.getElementById("opt-keep");
 const optFont = document.getElementById("opt-font");
@@ -112,6 +116,16 @@ function applyUiFromState() {
   optAutohide.textContent = state.auto_hide_outside ? "Activo" : "Off";
   optGhost.classList.toggle("active", state.ghost_idle);
   optGhost.textContent = state.ghost_idle ? "Activo" : "Off";
+  const op = Math.max(0, Math.min(100, Number(state.bg_opacity ?? 55)));
+  optOpacity.value = String(op);
+  optOpacityVal.textContent = `${op}%`;
+  btnGlass.classList.toggle("active", op === 0);
+  const shellAlpha = (op / 100).toFixed(2);
+  const canvasAlpha = ((op / 100) * 0.85).toFixed(2);
+  const chromeAlpha = Math.max(0.28, (op / 100) * 0.92).toFixed(2);
+  document.documentElement.style.setProperty("--shell-alpha", shellAlpha);
+  document.documentElement.style.setProperty("--canvas-alpha", canvasAlpha);
+  document.documentElement.style.setProperty("--chrome-alpha", chromeAlpha);
   optDock.textContent = state.dock_mode === "cursor" ? "Junto al lápiz" : "Borde inferior";
   optKeep.classList.toggle("active", state.keep_open);
   optKeep.textContent = state.keep_open ? "Sí" : "Ocultar";
@@ -219,8 +233,13 @@ function redrawCanvas() {
   if (strokes.length === 0) return;
 
   ctx.save();
-  ctx.strokeStyle = "#f2f5ff";
-  ctx.fillStyle = "#f2f5ff";
+  const clearGlass = (state.bg_opacity ?? 55) < 35;
+  ctx.strokeStyle = clearGlass ? "#2dd4bf" : "#f2f5ff";
+  ctx.fillStyle = clearGlass ? "#2dd4bf" : "#f2f5ff";
+  if (clearGlass) {
+    ctx.shadowColor = "rgba(0, 0, 0, 0.9)";
+    ctx.shadowBlur = 4;
+  }
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
 
@@ -801,6 +820,30 @@ optStylus.addEventListener("click", () => {
 optAutohide.addEventListener("click", () => {
   state.auto_hide_outside = !state.auto_hide_outside;
   applyUiFromState();
+  persistState();
+});
+
+let lastNonZeroOpacity = 55;
+
+btnGlass.addEventListener("click", () => {
+  if ((state.bg_opacity ?? 55) > 0) {
+    lastNonZeroOpacity = state.bg_opacity;
+    state.bg_opacity = 0;
+  } else {
+    state.bg_opacity = lastNonZeroOpacity || 55;
+  }
+  applyUiFromState();
+  persistState();
+  setStatus(state.bg_opacity === 0 ? "◐ Lienzo 100% transparente (0% fondo)" : `Opacidad fondo: ${state.bg_opacity}%`);
+});
+
+optOpacity.addEventListener("input", () => {
+  state.bg_opacity = parseInt(optOpacity.value, 10);
+  if (state.bg_opacity > 0) lastNonZeroOpacity = state.bg_opacity;
+  applyUiFromState();
+});
+
+optOpacity.addEventListener("change", () => {
   persistState();
 });
 

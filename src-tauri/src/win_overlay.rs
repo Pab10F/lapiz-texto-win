@@ -93,8 +93,7 @@ pub fn ensure_target_focused(lapiz_hwnd: HWND) -> bool {
 pub fn apply_overlay_chrome(hwnd: HWND) {
     use std::mem::size_of;
     use windows::Win32::Graphics::Dwm::{
-        DwmSetWindowAttribute, DWMWA_SYSTEMBACKDROP_TYPE, DWMWA_WINDOW_CORNER_PREFERENCE,
-        DWMSBT_TRANSIENTWINDOW, DWMWCP_ROUND,
+        DwmSetWindowAttribute, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND,
     };
     use windows::Win32::UI::WindowsAndMessaging::{
         GetWindowLongPtrW, SetWindowLongPtrW, SetWindowPos, GWL_EXSTYLE, HWND_TOPMOST,
@@ -123,14 +122,6 @@ pub fn apply_overlay_chrome(hwnd: HWND) {
             hwnd,
             DWMWA_WINDOW_CORNER_PREFERENCE,
             &corner as *const _ as *const core::ffi::c_void,
-            size_of::<i32>() as u32,
-        );
-
-        let backdrop = DWMSBT_TRANSIENTWINDOW;
-        let _ = DwmSetWindowAttribute(
-            hwnd,
-            DWMWA_SYSTEMBACKDROP_TYPE,
-            &backdrop as *const _ as *const core::ffi::c_void,
             size_of::<i32>() as u32,
         );
     }

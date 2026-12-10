@@ -15,6 +15,7 @@ pub struct AppState {
     pub auto_show_stylus: bool,
     pub auto_hide_outside: bool,
     pub ghost_idle: bool,
+    pub bg_opacity: u8, // 0 (totalmente transparente) .. 100 (sólido)
     pub dock_mode: String, // "cursor" | "bottom"
     pub keep_open: bool,
     pub sentence_case: bool,
@@ -36,6 +37,7 @@ impl Default for AppState {
             auto_show_stylus: true,
             auto_hide_outside: true,
             ghost_idle: true,
+            bg_opacity: 55,
             dock_mode: "cursor".to_string(),
             keep_open: true,
             sentence_case: true,
@@ -63,6 +65,7 @@ impl AppState {
         if self.dock_mode != "cursor" && self.dock_mode != "bottom" {
             self.dock_mode = "cursor".to_string();
         }
+        self.bg_opacity = self.bg_opacity.min(100);
         self.bar_size[0] = self.bar_size[0].clamp(460, 1800);
         self.bar_size[1] = self.bar_size[1].clamp(175, 420);
         self.expanded_size[0] = self.expanded_size[0].clamp(540, 2200);
