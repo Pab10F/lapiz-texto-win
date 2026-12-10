@@ -79,6 +79,8 @@ pub fn start_stylus_watcher(app: AppHandle, config: Arc<WatcherConfig>) {
         CallNextHookEx(None, n_code, w_param, l_param)
     }
 
+    let fg_app = app.clone();
+
     // Worker thread: inspects UI Automation element under tapped point & toggles overlay.
     std::thread::spawn(move || {
         // SAFETY: Initializing COM in MTA mode for UI Automation on this worker thread.
@@ -102,14 +104,15 @@ pub fn start_stylus_watcher(app: AppHandle, config: Arc<WatcherConfig>) {
                 continue;
             }
 
+            // Record the external foreground window right after an outside tap.
+            std::thread::sleep(std::time::Duration::from_millis(55));
+            crate::win_overlay::remember_foreground_if_external(hwnd);
+
             let is_visible = win.is_visible().unwrap_or(false);
             let auto_show = config.auto_show_stylus.load(Ordering::Relaxed);
             let auto_hide = config.auto_hide_outside.load(Ordering::Relaxed);
 
             if tap.is_pen && auto_show {
-                // Short delay so the target app receives the tap & updates focus/caret.
-                std::thread::sleep(std::time::Duration::from_millis(65));
-
                 let is_editable = uia
                     .as_ref()
                     .map(|automation| is_point_editable(automation, tap.x, tap.y))
@@ -156,6 +159,19 @@ pub fn start_stylus_watcher(app: AppHandle, config: Arc<WatcherConfig>) {
                     }
                 }
                 elem.GetCurrentPattern(UIA_TextPatternId).is_ok()
+            }
+        }
+    });
+
+    // Lightweight background foreground tracker so LAST_TARGET_HWND stays accurate
+    // even when switching windows with Alt+Tab or keyboard shortcuts.
+    std::thread::spawn(move || loop {
+        std::thread::sleep(std::time::Duration::from_millis(350));
+        if let Some(win) = fg_app.get_webview_window("main") {
+            if let Ok(raw_hwnd) = win.hwnd() {
+                crate::win_overlay::remember_foreground_if_external(
+                    crate::win_overlay::hwnd_from_raw(raw_hwnd.0 as isize),
+                );
             }
         }
     });

@@ -60,8 +60,7 @@ fn copy_text(text: String) -> Result<(), String> {
     injector::copy_to_clipboard(&text)
 }
 
-/// Injects text directly into the active window WITHOUT hiding or flickering the overlay
-/// (possible because the overlay uses `WS_EX_NOACTIVATE` and never steals keyboard focus).
+/// Injects text directly into the active external window, restoring focus if WebView2 stole it.
 #[tauri::command]
 async fn inject_text(
     app: AppHandle,
@@ -71,13 +70,28 @@ async fn inject_text(
 ) -> Result<(), String> {
     let _ = injector::copy_to_clipboard(&text);
 
-    let inject_res = tokio::task::spawn_blocking(move || {
-        injector::send_unicode_text(&text)?;
-        if send_enter {
-            std::thread::sleep(Duration::from_millis(25));
-            injector::send_remote_key(RemoteKey::Enter)?;
-        }
-        Ok::<(), String>(())
+    #[cfg(windows)]
+    let lapiz_raw: Option<isize> = app
+        .get_webview_window("main")
+        .and_then(|w| w.hwnd().ok())
+        .map(|h| h.0 as isize);
+
+    let (inject_res, did_hide) = tokio::task::spawn_blocking(move || {
+        #[cfg(windows)]
+        let hid = lapiz_raw
+            .map(|r| win_overlay::ensure_target_focused(win_overlay::hwnd_from_raw(r)))
+            .unwrap_or(false);
+        #[cfg(not(windows))]
+        let hid = false;
+
+        let res = injector::send_unicode_text(&text).and_then(|_| {
+            if send_enter {
+                std::thread::sleep(Duration::from_millis(30));
+                injector::send_remote_key(RemoteKey::Enter)?;
+            }
+            Ok(())
+        });
+        (res, hid)
     })
     .await
     .map_err(|e| format!("Error de hilo de inyección: {e}"))?;
@@ -86,26 +100,47 @@ async fn inject_text(
         if let Some(win) = app.get_webview_window("main") {
             let _ = win.hide();
         }
+    } else if did_hide {
+        tokio::time::sleep(Duration::from_millis(70)).await;
+        show_main_no_activate(&app);
     }
 
     inject_res
 }
 
-/// Sends a remote key directly to the active window without stealing focus.
+/// Sends a remote key directly to the active external window, restoring focus if WebView2 stole it.
 #[tauri::command]
 async fn inject_remote_key(
     app: AppHandle,
     key: RemoteKey,
     hide_after: bool,
 ) -> Result<(), String> {
-    let res = tokio::task::spawn_blocking(move || injector::send_remote_key(key))
-        .await
-        .map_err(|e| format!("Error enviando tecla: {e}"))?;
+    #[cfg(windows)]
+    let lapiz_raw: Option<isize> = app
+        .get_webview_window("main")
+        .and_then(|w| w.hwnd().ok())
+        .map(|h| h.0 as isize);
+
+    let (res, did_hide) = tokio::task::spawn_blocking(move || {
+        #[cfg(windows)]
+        let hid = lapiz_raw
+            .map(|r| win_overlay::ensure_target_focused(win_overlay::hwnd_from_raw(r)))
+            .unwrap_or(false);
+        #[cfg(not(windows))]
+        let hid = false;
+
+        (injector::send_remote_key(key), hid)
+    })
+    .await
+    .map_err(|e| format!("Error enviando tecla: {e}"))?;
 
     if hide_after {
         if let Some(win) = app.get_webview_window("main") {
             let _ = win.hide();
         }
+    } else if did_hide {
+        tokio::time::sleep(Duration::from_millis(70)).await;
+        show_main_no_activate(&app);
     }
 
     res

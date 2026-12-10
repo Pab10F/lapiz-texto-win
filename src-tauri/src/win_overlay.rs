@@ -1,14 +1,93 @@
 #[cfg(windows)]
+use std::sync::atomic::{AtomicIsize, Ordering};
+#[cfg(windows)]
 use windows::Win32::Foundation::{HWND, POINT, RECT};
+
+#[cfg(windows)]
+static LAST_TARGET_HWND: AtomicIsize = AtomicIsize::new(0);
 
 #[cfg(windows)]
 pub fn hwnd_from_raw(raw: isize) -> HWND {
     HWND(raw as *mut core::ffi::c_void)
 }
 
+#[cfg(windows)]
+fn is_same_or_child_of(candidate: HWND, owner: HWND) -> bool {
+    use windows::Win32::UI::WindowsAndMessaging::{GetAncestor, GA_ROOT};
+    if candidate.0.is_null() || owner.0.is_null() {
+        return false;
+    }
+    if candidate == owner {
+        return true;
+    }
+    // SAFETY: `GetAncestor` safely checks the root window of any valid HWND.
+    unsafe { GetAncestor(candidate, GA_ROOT) == owner }
+}
+
+/// Records the current foreground window if it is NOT Lápiz a Texto itself.
+#[cfg(windows)]
+pub fn remember_foreground_if_external(lapiz_hwnd: HWND) {
+    use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, IsWindow};
+
+    // SAFETY: Standard Win32 query of current foreground HWND.
+    unsafe {
+        let fg = GetForegroundWindow();
+        if !fg.0.is_null() && IsWindow(fg).as_bool() && !is_same_or_child_of(fg, lapiz_hwnd) {
+            LAST_TARGET_HWND.store(fg.0 as isize, Ordering::Relaxed);
+        }
+    }
+}
+
+/// Ensures keyboard focus is on the target external window before calling `SendInput`.
+/// Returns `true` if Lápiz a Texto had to be temporarily hidden to yield focus (so caller can re-show it).
+#[cfg(windows)]
+pub fn ensure_target_focused(lapiz_hwnd: HWND) -> bool {
+    use windows::Win32::System::Threading::{AttachThreadInput, GetCurrentThreadId};
+    use windows::Win32::UI::WindowsAndMessaging::{
+        GetForegroundWindow, GetWindowThreadProcessId, IsWindow, SetForegroundWindow, ShowWindow,
+        SW_HIDE,
+    };
+
+    // SAFETY: Standard Win32 foreground/focus transfer calls with handle validation.
+    unsafe {
+        let fg = GetForegroundWindow();
+        if !fg.0.is_null() && !is_same_or_child_of(fg, lapiz_hwnd) {
+            // Focus is ALREADY on the external target window — zero flicker!
+            LAST_TARGET_HWND.store(fg.0 as isize, Ordering::Relaxed);
+            return false;
+        }
+
+        // WebView2 or user interaction activated our window: restore focus to last target.
+        let target_raw = LAST_TARGET_HWND.load(Ordering::Relaxed);
+        if target_raw != 0 {
+            let target = hwnd_from_raw(target_raw);
+            if IsWindow(target).as_bool() && !is_same_or_child_of(target, lapiz_hwnd) {
+                let our_tid = GetCurrentThreadId();
+                let target_tid = GetWindowThreadProcessId(target, None);
+                if target_tid != 0 && target_tid != our_tid {
+                    let _ = AttachThreadInput(our_tid, target_tid, true);
+                    let _ = SetForegroundWindow(target);
+                    let _ = AttachThreadInput(our_tid, target_tid, false);
+                } else {
+                    let _ = SetForegroundWindow(target);
+                }
+                std::thread::sleep(std::time::Duration::from_millis(45));
+                let new_fg = GetForegroundWindow();
+                if !new_fg.0.is_null() && !is_same_or_child_of(new_fg, lapiz_hwnd) {
+                    return false;
+                }
+            }
+        }
+
+        // Fallback: hide briefly so Windows hands focus back to the previous app.
+        let _ = ShowWindow(lapiz_hwnd, SW_HIDE);
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        true
+    }
+}
+
 /// Applies frameless floating overlay styling:
-/// - `WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW` so touching the canvas never steals focus
-///   from the active application (zero-flicker live text injection).
+/// - `WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW` so touching the canvas avoids stealing focus.
 /// - Windows 11 rounded corners + transient Acrylic backdrop (gracefully ignored on Win10).
 #[cfg(windows)]
 pub fn apply_overlay_chrome(hwnd: HWND) {
@@ -65,6 +144,8 @@ pub fn show_without_focus(hwnd: HWND) {
         SW_SHOWNOACTIVATE,
     };
 
+    remember_foreground_if_external(hwnd);
+
     // SAFETY: `hwnd` is a valid top-level window handle.
     unsafe {
         let _ = ShowWindow(hwnd, SW_SHOWNOACTIVATE);
@@ -99,7 +180,7 @@ pub fn position_overlay(hwnd: HWND, x: i32, y: i32, dock_mode: &str) {
             return;
         }
         let win_w = (rect.right - rect.left).max(460);
-        let win_h = (rect.bottom - rect.top).max(175);
+        let win_h = (rect.bottom - rect.top).max(210);
 
         let monitor = MonitorFromPoint(POINT { x, y }, MONITOR_DEFAULTTONEAREST);
         let mut mi = MONITORINFO {
@@ -118,7 +199,10 @@ pub fn position_overlay(hwnd: HWND, x: i32, y: i32, dock_mode: &str) {
             (cx, by)
         } else {
             let mut tx = x - win_w / 2;
-            tx = tx.clamp(work.left + margin, (work.right - win_w - margin).max(work.left + margin));
+            tx = tx.clamp(
+                work.left + margin,
+                (work.right - win_w - margin).max(work.left + margin),
+            );
 
             let below_y = y + 34;
             let above_y = y - win_h - 34;

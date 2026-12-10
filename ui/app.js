@@ -697,6 +697,10 @@ function populateSnippets() {
 // Send / Copy
 // ============================================================
 async function dispatchSend(sendEnter) {
+  if (strokes.length > 0 && candidates.length === 0) {
+    cancelTimers();
+    await runRecognize();
+  }
   const text = collectAllText();
   if (!text.trim()) {
     if (sendEnter) {
