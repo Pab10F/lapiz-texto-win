@@ -233,3 +233,32 @@ pub fn is_point_inside_window(hwnd: HWND, x: i32, y: i32) -> bool {
         x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom
     }
 }
+
+/// Gets the top-left screen coordinates (physical pixels) of `hwnd`.
+#[cfg(windows)]
+pub fn get_window_pos(hwnd: HWND) -> Option<(i32, i32)> {
+    use windows::Win32::UI::WindowsAndMessaging::GetWindowRect;
+
+    // SAFETY: `hwnd` is a valid top-level window handle.
+    unsafe {
+        let mut rect = RECT::default();
+        if GetWindowRect(hwnd, &mut rect).is_ok() {
+            Some((rect.left, rect.top))
+        } else {
+            None
+        }
+    }
+}
+
+/// Moves `hwnd` to physical screen coordinates `(x, y)` without activating or stealing focus.
+#[cfg(windows)]
+pub fn set_window_pos_no_activate(hwnd: HWND, x: i32, y: i32) {
+    use windows::Win32::UI::WindowsAndMessaging::{
+        SetWindowPos, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOSIZE,
+    };
+
+    // SAFETY: `hwnd` is a valid top-level window handle.
+    unsafe {
+        let _ = SetWindowPos(hwnd, HWND_TOPMOST, x, y, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE);
+    }
+}

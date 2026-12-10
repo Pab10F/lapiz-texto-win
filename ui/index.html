@@ -9,15 +9,15 @@
 <body>
   <div id="app" class="app-shell">
     <!-- Slim Draggable Overlay Bar -->
-    <header class="overlay-bar" data-tauri-drag-region>
+    <header id="drag-bar" class="overlay-bar">
       <div class="bar-left">
-        <span class="drag-grip" data-tauri-drag-region title="Arrastrar barra">⋮⋮</span>
+        <span class="drag-grip" title="Arrastrar barra">⋮⋮</span>
         <button id="btn-live" class="pill-toggle active" title="Modo En vivo: inyecta cada palabra directo al terminar la pausa sin pulsar Enviar">⚡ En vivo</button>
-        <span id="status-subtitle" class="status-pill" data-tauri-drag-region>Listo · Auto-lápiz</span>
+        <span id="status-subtitle" class="status-pill">Listo · Auto-lápiz</span>
       </div>
 
       <div class="bar-right">
-        <button id="btn-glass" class="micro-btn" title="Alternar lienzo 100% transparente (0% fondo) / normal">◐</button>
+        <button id="btn-glass" class="micro-btn" title="Alternar opacidad en reposo (0% invisible / 25% translúcido)">◐</button>
         <div class="popover-anchor">
           <button id="btn-keys" class="micro-btn" title="Teclas directas (⌫, Tab, Enter, ←, →, Esc)">⌨</button>
           <div id="popover-keys" class="popover popover-keys hidden">
@@ -71,12 +71,12 @@
               <button id="opt-autohide" class="chip-btn toggle active">Activo</button>
             </div>
             <div class="setting-row">
-              <span>Auto-transparencia (Ghost)</span>
+              <span>Translúcido en reposo</span>
               <button id="opt-ghost" class="chip-btn toggle active">Activo</button>
             </div>
             <div class="setting-row slider-row">
-              <span>Opacidad fondo (<strong id="opt-opacity-val">55%</strong>)</span>
-              <input id="opt-opacity" type="range" min="0" max="100" step="5" value="55" />
+              <span>Opacidad en reposo (<strong id="opt-opacity-val">20%</strong>)</span>
+              <input id="opt-opacity" type="range" min="0" max="100" step="5" value="20" />
             </div>
             <div class="setting-row">
               <span>Posición automática</span>

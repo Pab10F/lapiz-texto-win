@@ -1,13 +1,11 @@
 :root {
-  --shell-alpha: 0.55;
-  --canvas-alpha: 0.45;
-  --chrome-alpha: 0.72;
-  --bg-glass: rgba(17, 20, 28, var(--shell-alpha));
-  --bg-surface: rgba(30, 34, 46, var(--chrome-alpha));
-  --bg-canvas: rgba(20, 23, 32, var(--canvas-alpha));
+  --idle-opacity: 0.20;
+  --bg-glass: rgba(17, 20, 28, 0.93);
+  --bg-surface: rgba(30, 34, 46, 0.90);
+  --bg-canvas: rgba(20, 23, 32, 0.92);
   --bg-elevated: #222634;
-  --bg-hover: rgba(56, 63, 84, 0.85);
-  --border-subtle: rgba(255, 255, 255, 0.14);
+  --bg-hover: rgba(56, 63, 84, 0.90);
+  --border-subtle: rgba(255, 255, 255, 0.12);
   --border-shell: rgba(45, 212, 191, 0.30);
   --text-primary: #f1f5f9;
   --text-muted: #94a3b8;
@@ -58,8 +56,13 @@ html, body {
   padding: 5px 10px 4px;
   min-height: 32px;
   flex-shrink: 0;
-  background: rgba(15, 18, 26, var(--chrome-alpha));
+  cursor: grab;
+  background: rgba(15, 18, 26, 0.94);
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.overlay-bar.dragging {
+  cursor: grabbing;
 }
 
 .bar-left,
@@ -387,7 +390,7 @@ button:active {
   flex-shrink: 0;
   padding: 3px 6px;
   border-radius: 10px;
-  background: rgba(15, 18, 26, var(--chrome-alpha));
+  background: rgba(15, 18, 26, 0.92);
 }
 
 .bottom-bar button {
@@ -396,7 +399,7 @@ button:active {
 }
 
 .app-shell.ghosted {
-  opacity: 0.42;
+  opacity: var(--idle-opacity);
 }
 
 .slider-row {

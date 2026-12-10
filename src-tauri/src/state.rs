@@ -37,7 +37,7 @@ impl Default for AppState {
             auto_show_stylus: true,
             auto_hide_outside: true,
             ghost_idle: true,
-            bg_opacity: 55,
+            bg_opacity: 20,
             dock_mode: "cursor".to_string(),
             keep_open: true,
             sentence_case: true,

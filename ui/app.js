@@ -12,7 +12,7 @@ let state = {
   auto_show_stylus: true,
   auto_hide_outside: true,
   ghost_idle: true,
-  bg_opacity: 55,
+  bg_opacity: 20,
   dock_mode: "cursor",
   keep_open: true,
   sentence_case: true,
@@ -116,16 +116,11 @@ function applyUiFromState() {
   optAutohide.textContent = state.auto_hide_outside ? "Activo" : "Off";
   optGhost.classList.toggle("active", state.ghost_idle);
   optGhost.textContent = state.ghost_idle ? "Activo" : "Off";
-  const op = Math.max(0, Math.min(100, Number(state.bg_opacity ?? 55)));
+  const op = Math.max(0, Math.min(100, Number(state.bg_opacity ?? 20)));
   optOpacity.value = String(op);
   optOpacityVal.textContent = `${op}%`;
   btnGlass.classList.toggle("active", op === 0);
-  const shellAlpha = (op / 100).toFixed(2);
-  const canvasAlpha = ((op / 100) * 0.85).toFixed(2);
-  const chromeAlpha = Math.max(0.28, (op / 100) * 0.92).toFixed(2);
-  document.documentElement.style.setProperty("--shell-alpha", shellAlpha);
-  document.documentElement.style.setProperty("--canvas-alpha", canvasAlpha);
-  document.documentElement.style.setProperty("--chrome-alpha", chromeAlpha);
+  document.documentElement.style.setProperty("--idle-opacity", (op / 100).toFixed(2));
   optDock.textContent = state.dock_mode === "cursor" ? "Junto al lápiz" : "Borde inferior";
   optKeep.classList.toggle("active", state.keep_open);
   optKeep.textContent = state.keep_open ? "Sí" : "Ocultar";
@@ -146,32 +141,98 @@ async function applyWindowSizeForMode() {
 }
 
 // ============================================================
-// Auto-Ghost Idle Transparency
+// Auto-Ghost Idle Translucency (only translucent when NOT in use)
 // ============================================================
-function wakeFromGhost() {
-  appShell.classList.remove("ghosted");
+let pointerInside = false;
+
+function scheduleIdleGhost(delayMs = 1600) {
   if (ghostTimer !== null) {
     clearTimeout(ghostTimer);
     ghostTimer = null;
   }
-  if (!state.ghost_idle) return;
+  if (!state.ghost_idle) {
+    appShell.classList.remove("ghosted");
+    return;
+  }
   ghostTimer = setTimeout(() => {
     const anyPopoverOpen =
       !popHistory.classList.contains("hidden") ||
       !popSnippets.classList.contains("hidden") ||
       !popKeys.classList.contains("hidden") ||
       !popSettings.classList.contains("hidden");
-    if (strokes.length === 0 && !anyPopoverOpen) {
+    if (!pointerInside && strokes.length === 0 && !anyPopoverOpen) {
       appShell.classList.add("ghosted");
     }
-  }, 3200);
+  }, delayMs);
 }
 
-appShell.addEventListener("pointerenter", wakeFromGhost);
-appShell.addEventListener("pointerdown", wakeFromGhost);
-appShell.addEventListener("pointermove", () => {
-  if (appShell.classList.contains("ghosted")) wakeFromGhost();
+function wakeFromGhost() {
+  appShell.classList.remove("ghosted");
+  if (ghostTimer !== null) {
+    clearTimeout(ghostTimer);
+    ghostTimer = null;
+  }
+  if (!pointerInside) {
+    scheduleIdleGhost(2200);
+  }
+}
+
+appShell.addEventListener("pointerenter", () => {
+  pointerInside = true;
+  wakeFromGhost();
 });
+
+appShell.addEventListener("pointerleave", () => {
+  pointerInside = false;
+  scheduleIdleGhost(700);
+});
+
+appShell.addEventListener("pointerdown", () => {
+  pointerInside = true;
+  wakeFromGhost();
+});
+
+// ============================================================
+// Custom Win32 Dragging (works smoothly with WS_EX_NOACTIVATE + stylus)
+// ============================================================
+const dragBar = document.getElementById("drag-bar");
+let dragState = null;
+
+dragBar.addEventListener("pointerdown", async (ev) => {
+  if (ev.target.closest("button")) return;
+  if (ev.button !== 0 && ev.pointerType === "mouse") return;
+  dragBar.setPointerCapture(ev.pointerId);
+  dragBar.classList.add("dragging");
+  const pos = await invoke("get_window_pos").catch(() => null);
+  if (!pos) {
+    dragBar.classList.remove("dragging");
+    return;
+  }
+  dragState = {
+    pointerId: ev.pointerId,
+    startScreenX: ev.screenX,
+    startScreenY: ev.screenY,
+    winX: pos[0],
+    winY: pos[1],
+    dpr: window.devicePixelRatio || 1,
+  };
+});
+
+dragBar.addEventListener("pointermove", (ev) => {
+  if (!dragState || ev.pointerId !== dragState.pointerId) return;
+  const dx = Math.round((ev.screenX - dragState.startScreenX) * dragState.dpr);
+  const dy = Math.round((ev.screenY - dragState.startScreenY) * dragState.dpr);
+  invoke("set_window_pos", { x: dragState.winX + dx, y: dragState.winY + dy }).catch(() => {});
+});
+
+function endDrag(ev) {
+  if (!dragState || ev.pointerId !== dragState.pointerId) return;
+  dragState = null;
+  dragBar.classList.remove("dragging");
+}
+
+dragBar.addEventListener("pointerup", endDrag);
+dragBar.addEventListener("pointercancel", endDrag);
 
 // ============================================================
 // Canvas Rendering (Notebook Guidelines + Pressure Ink Curves)
@@ -233,13 +294,8 @@ function redrawCanvas() {
   if (strokes.length === 0) return;
 
   ctx.save();
-  const clearGlass = (state.bg_opacity ?? 55) < 35;
-  ctx.strokeStyle = clearGlass ? "#2dd4bf" : "#f2f5ff";
-  ctx.fillStyle = clearGlass ? "#2dd4bf" : "#f2f5ff";
-  if (clearGlass) {
-    ctx.shadowColor = "rgba(0, 0, 0, 0.9)";
-    ctx.shadowBlur = 4;
-  }
+  ctx.strokeStyle = "#f2f5ff";
+  ctx.fillStyle = "#f2f5ff";
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
 
@@ -823,18 +879,23 @@ optAutohide.addEventListener("click", () => {
   persistState();
 });
 
-let lastNonZeroOpacity = 55;
+let lastNonZeroOpacity = 25;
 
 btnGlass.addEventListener("click", () => {
-  if ((state.bg_opacity ?? 55) > 0) {
+  if ((state.bg_opacity ?? 20) > 0) {
     lastNonZeroOpacity = state.bg_opacity;
     state.bg_opacity = 0;
   } else {
-    state.bg_opacity = lastNonZeroOpacity || 55;
+    state.bg_opacity = lastNonZeroOpacity || 25;
   }
+  state.ghost_idle = true;
   applyUiFromState();
   persistState();
-  setStatus(state.bg_opacity === 0 ? "◐ Lienzo 100% transparente (0% fondo)" : `Opacidad fondo: ${state.bg_opacity}%`);
+  setStatus(
+    state.bg_opacity === 0
+      ? "◐ Reposo: 0% (invisible al retirar el lápiz)"
+      : `◐ Reposo: ${state.bg_opacity}% de opacidad`
+  );
 });
 
 optOpacity.addEventListener("input", () => {
