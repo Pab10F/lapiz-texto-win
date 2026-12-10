@@ -24,71 +24,144 @@ fn is_same_or_child_of(candidate: HWND, owner: HWND) -> bool {
     unsafe { GetAncestor(candidate, GA_ROOT) == owner }
 }
 
-/// Records the current foreground window if it is NOT Lápiz a Texto itself.
+/// Returns true for Windows taskbar/desktop/shell chrome windows that should never
+/// overwrite the last real application window target.
+#[cfg(windows)]
+fn is_ignored_shell_window(hwnd: HWND) -> bool {
+    use windows::Win32::UI::WindowsAndMessaging::GetClassNameW;
+
+    let mut buf = [0u16; 128];
+    // SAFETY: `buf` is a valid stack buffer passed to `GetClassNameW`.
+    let len = unsafe { GetClassNameW(hwnd, &mut buf) } as usize;
+    if len == 0 {
+        return false;
+    }
+    let class_name = String::from_utf16_lossy(&buf[..len]);
+    matches!(
+        class_name.as_str(),
+        "Shell_TrayWnd"
+            | "Shell_SecondaryTrayWnd"
+            | "Progman"
+            | "WorkerW"
+            | "NotifyIconOverflowWindow"
+            | "TopLevelWindowForOverflowXamlIsland"
+    )
+}
+
+/// Records the current foreground window if it is a real external application window.
 #[cfg(windows)]
 pub fn remember_foreground_if_external(lapiz_hwnd: HWND) {
-    use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, IsWindow};
+    use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, IsWindow, IsWindowVisible};
 
     // SAFETY: Standard Win32 query of current foreground HWND.
     unsafe {
         let fg = GetForegroundWindow();
-        if !fg.0.is_null() && IsWindow(fg).as_bool() && !is_same_or_child_of(fg, lapiz_hwnd) {
+        if !fg.0.is_null()
+            && IsWindow(fg).as_bool()
+            && IsWindowVisible(fg).as_bool()
+            && !is_same_or_child_of(fg, lapiz_hwnd)
+            && !is_ignored_shell_window(fg)
+        {
             LAST_TARGET_HWND.store(fg.0 as isize, Ordering::Relaxed);
         }
     }
 }
 
 /// Ensures keyboard focus is on the target external window before calling `SendInput`.
-/// Returns `true` if Lápiz a Texto had to be temporarily hidden to yield focus (so caller can re-show it).
+/// Works across multiple/extended monitors by attaching the current foreground thread
+/// (not just the worker thread) to the target window's thread before `SetForegroundWindow`.
+/// Returns `true` if Lápiz a Texto had to be temporarily hidden to yield focus.
 #[cfg(windows)]
 pub fn ensure_target_focused(lapiz_hwnd: HWND) -> bool {
     use windows::Win32::System::Threading::{AttachThreadInput, GetCurrentThreadId};
     use windows::Win32::UI::WindowsAndMessaging::{
-        GetForegroundWindow, GetWindowThreadProcessId, IsWindow, SetForegroundWindow, ShowWindow,
-        SW_HIDE,
+        GetForegroundWindow, GetWindowThreadProcessId, IsWindow, IsWindowVisible,
+        SetForegroundWindow, ShowWindow, SW_HIDE,
     };
 
     // SAFETY: Standard Win32 foreground/focus transfer calls with handle validation.
     unsafe {
         let fg = GetForegroundWindow();
-        if !fg.0.is_null() && !is_same_or_child_of(fg, lapiz_hwnd) {
+        if !fg.0.is_null()
+            && !is_same_or_child_of(fg, lapiz_hwnd)
+            && !is_ignored_shell_window(fg)
+        {
             // Focus is ALREADY on the external target window — zero flicker!
             LAST_TARGET_HWND.store(fg.0 as isize, Ordering::Relaxed);
             return false;
         }
 
-        // WebView2 or user interaction activated our window: restore focus to last target.
         let target_raw = LAST_TARGET_HWND.load(Ordering::Relaxed);
         if target_raw != 0 {
             let target = hwnd_from_raw(target_raw);
-            if IsWindow(target).as_bool() && !is_same_or_child_of(target, lapiz_hwnd) {
+            if IsWindow(target).as_bool()
+                && IsWindowVisible(target).as_bool()
+                && !is_same_or_child_of(target, lapiz_hwnd)
+            {
                 let our_tid = GetCurrentThreadId();
-                let target_tid = GetWindowThreadProcessId(target, None);
-                if target_tid != 0 && target_tid != our_tid {
-                    let _ = AttachThreadInput(our_tid, target_tid, true);
-                    let _ = SetForegroundWindow(target);
-                    let _ = AttachThreadInput(our_tid, target_tid, false);
+                let fg_tid = if !fg.0.is_null() {
+                    GetWindowThreadProcessId(fg, None)
                 } else {
-                    let _ = SetForegroundWindow(target);
+                    0
+                };
+                let lapiz_tid = GetWindowThreadProcessId(lapiz_hwnd, None);
+                let target_tid = GetWindowThreadProcessId(target, None);
+
+                let attach_fg = fg_tid != 0 && fg_tid != our_tid;
+                let attach_lapiz = lapiz_tid != 0 && lapiz_tid != our_tid && lapiz_tid != fg_tid;
+                let attach_target =
+                    target_tid != 0 && target_tid != our_tid && target_tid != fg_tid && target_tid != lapiz_tid;
+
+                if attach_fg {
+                    let _ = AttachThreadInput(our_tid, fg_tid, true);
                 }
-                std::thread::sleep(std::time::Duration::from_millis(45));
+                if attach_lapiz {
+                    let _ = AttachThreadInput(our_tid, lapiz_tid, true);
+                }
+                if attach_target {
+                    let _ = AttachThreadInput(our_tid, target_tid, true);
+                }
+
+                let _ = SetForegroundWindow(target);
+
+                if attach_target {
+                    let _ = AttachThreadInput(our_tid, target_tid, false);
+                }
+                if attach_lapiz {
+                    let _ = AttachThreadInput(our_tid, lapiz_tid, false);
+                }
+                if attach_fg {
+                    let _ = AttachThreadInput(our_tid, fg_tid, false);
+                }
+
+                std::thread::sleep(std::time::Duration::from_millis(55));
                 let new_fg = GetForegroundWindow();
-                if !new_fg.0.is_null() && !is_same_or_child_of(new_fg, lapiz_hwnd) {
+                if !new_fg.0.is_null()
+                    && !is_same_or_child_of(new_fg, lapiz_hwnd)
+                    && !is_ignored_shell_window(new_fg)
+                {
                     return false;
                 }
             }
         }
 
-        // Fallback: hide briefly so Windows hands focus back to the previous app.
+        // Fallback: hide briefly and explicitly re-focus the saved target window.
         let _ = ShowWindow(lapiz_hwnd, SW_HIDE);
-        std::thread::sleep(std::time::Duration::from_millis(100));
+        std::thread::sleep(std::time::Duration::from_millis(60));
+        if target_raw != 0 {
+            let target = hwnd_from_raw(target_raw);
+            if IsWindow(target).as_bool() && !is_same_or_child_of(target, lapiz_hwnd) {
+                let _ = SetForegroundWindow(target);
+            }
+        }
+        std::thread::sleep(std::time::Duration::from_millis(70));
         true
     }
 }
 
 /// Applies frameless floating overlay styling:
 /// - `WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW` so touching the canvas avoids stealing focus.
-/// - Windows 11 rounded corners + transient Acrylic backdrop (gracefully ignored on Win10).
+/// - Windows 11 rounded corners (gracefully ignored on Win10).
 #[cfg(windows)]
 pub fn apply_overlay_chrome(hwnd: HWND) {
     use std::mem::size_of;
@@ -171,7 +244,7 @@ pub fn position_overlay(hwnd: HWND, x: i32, y: i32, dock_mode: &str) {
             return;
         }
         let win_w = (rect.right - rect.left).max(460);
-        let win_h = (rect.bottom - rect.top).max(210);
+        let win_h = (rect.bottom - rect.top).max(235);
 
         let monitor = MonitorFromPoint(POINT { x, y }, MONITOR_DEFAULTTONEAREST);
         let mut mi = MONITORINFO {
