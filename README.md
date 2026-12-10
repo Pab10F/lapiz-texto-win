@@ -4,9 +4,11 @@ Aplicación nativa para **Windows 10/11** construida en **Rust + Tauri v2** para
 
 ---
 
-## Características principales
+## Características principales (v2.0)
 
-- **Inyección nativa Win32 UTF-8 (`SendInput` + `KEYEVENTF_UNICODE`):** escribe directamente en cualquier aplicación activa (navegador, Obsidian, Office, terminal, chats) con soporte completo de español (`áéíóúüñ¿¡`) y copia automática al portapapeles como respaldo.
+- **Aparición automática por intención del lápiz (Windows UI Automation):** al tocar con el lápiz óptico (`MI_WP_SIGNATURE`) cualquier campo editable (`Edit`, `Document`, chats, barras de búsqueda, Obsidian), la barra flotante aparece automáticamente justo debajo del campo (o anclada en el borde inferior del monitor activo) y se oculta al tocar fuera.
+- **Overlay flotante translúcido sin bordes (`Acrylic` + `Ghost`):** barra compacta (~680×235 px) con efecto Acrylic de Windows 11, bordes redondeados, menú plegable **`⋯`** y auto-transparencia (*Ghost*) tras 3 segundos de reposo para leer lo que hay detrás.
+- **Escritura en vivo sin robar foco ni parpadear (`WS_EX_NOACTIVATE`):** la ventana nunca quita el foco a tu aplicación destino; en modo **`⚡ En vivo`**, cada palabra que terminas entra directamente en el campo activo vía Win32 `SendInput` (`KEYEVENTF_UNICODE`) con soporte completo de español (`áéíóúüñ¿¡`) y copia al portapapeles.
 - **Sensibilidad de presión real (Windows Ink / Huion):** captura nativa de `PointerEvent.pressure` + `getCoalescedEvents()` sobre lienzo HTML5 acelerado con curvas cuadráticas suavizadas y grosor variable.
 - **Frases y párrafos largos (`Auto +`):** barra de cuenta regresiva configurable (`0.8s` / `1.2s` / `1.8s`) que añade el texto reconocido al cuadro superior y limpia el lienzo automáticamente para escribir de corrido.
 - **Formato oración inteligente (`Aa`):** corrige mayúsculas aleatorias al escribir en imprenta, preservando siglas comunes (`OK`, `PDF`, `USB`, `IA`, `RUT`, `DNI`, `API`, etc.).

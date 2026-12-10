@@ -24,7 +24,9 @@ flowchart LR
 | :--- | :--- |
 | `src-tauri/src/main.rs` | Punto de entrada Windows (`windows_subsystem = "windows"`). |
 | `src-tauri/src/lib.rs` | Configuración de Tauri v2, bandeja del sistema (`TrayIconBuilder`), atajo global `Ctrl+Alt+W`, cierre a segundo plano y comandos IPC. |
-| `src-tauri/src/injector.rs` | Inyección nativa Win32 con `SendInput` (`KEYEVENTF_UNICODE` para UTF-16 completo y teclas virtuales `VK_*`) + respaldo en portapapeles (`arboard`). |
+| `src-tauri/src/win_overlay.rs` | Estilo Win32 `WS_EX_NOACTIVATE \| WS_EX_TOOLWINDOW`, esquinas redondeadas + Acrylic DWM de Windows 11 y posicionamiento inteligente multi-monitor (`MonitorFromPoint`). |
+| `src-tauri/src/stylus_watcher.rs` | Hook `WH_MOUSE_LL` que filtra toques de lápiz (`MI_WP_SIGNATURE`) y consulta `IUIAutomation::ElementFromPoint` en un hilo MTA para mostrar/ocultar la barra automáticamente. |
+| `src-tauri/src/injector.rs` | Inyección nativa Win32 en vivo con `SendInput` (`KEYEVENTF_UNICODE` para UTF-16 completo y teclas virtuales `VK_*`) sin ocultar la ventana + respaldo en portapapeles (`arboard`). |
 | `src-tauri/src/recognize.rs` | Cliente HTTP `reqwest` para Google Input Tools (`es-t-i0-handwrit` / `en-t-i0-handwrit`), rasterizador PNG con presión y fallback automático a Ollama visión / Tesseract. |
 | `src-tauri/src/text_utils.rs` | Normalización a formato oración (`normalize_sentence_case`) preservando siglas y detección geométrica/temporal del gesto rápido `←` (`is_swipe_left_delete_gesture`), con pruebas unitarias. |
 | `src-tauri/src/state.rs` | Carga, validación (`sanitize`) y persistencia de preferencias, tamaños de ventana, historial (máx. 10) y plantillas (máx. 20) en `%APPDATA%\LapizTexto\state.json`. |

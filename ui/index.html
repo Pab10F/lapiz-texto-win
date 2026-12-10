@@ -8,72 +8,125 @@
 </head>
 <body>
   <div id="app" class="app-shell">
-    <!-- Top Header Bar -->
-    <header class="header-bar">
-      <div class="header-group left">
-        <button id="btn-lang" class="chip-btn" title="Cambiar idioma (Español / Inglés)">ES</button>
-        <button id="btn-case" class="chip-btn toggle active" title="Formato oración automático (Aa)">Aa</button>
-        <div class="linked-group">
-          <button id="btn-auto" class="chip-btn toggle active" title="Al pausar, añade el texto arriba y limpia el lienzo">Auto +</button>
-          <button id="btn-delay" class="chip-btn" title="Cambiar pausa de Auto + (0.8s / 1.2s / 1.8s)">1.2s</button>
-        </div>
-        <button id="btn-keep" class="chip-btn toggle active" title="Volver a mostrar el panel tras enviar texto o teclas">Fijo</button>
+    <!-- Slim Draggable Overlay Bar -->
+    <header class="overlay-bar" data-tauri-drag-region>
+      <div class="bar-left">
+        <span class="drag-grip" data-tauri-drag-region title="Arrastrar barra">⋮⋮</span>
+        <button id="btn-live" class="pill-toggle active" title="Modo En vivo: inyecta cada palabra directo al terminar la pausa sin pulsar Enviar">⚡ En vivo</button>
+        <span id="status-subtitle" class="status-pill" data-tauri-drag-region>Listo · Auto-lápiz</span>
       </div>
 
-      <div class="header-title">
-        <span class="title-main">Lápiz a Texto</span>
-        <span id="status-subtitle" class="title-sub">Listo</span>
-      </div>
-
-      <div class="header-group right">
-        <button id="btn-font" class="icon-btn" title="Tamaño de letra (14 / 16 / 19 / 22 / 26)">A16</button>
+      <div class="bar-right">
         <div class="popover-anchor">
-          <button id="btn-history" class="icon-btn" title="Historial de los últimos 10 envíos">🕒</button>
-          <div id="popover-history" class="popover hidden"></div>
+          <button id="btn-keys" class="micro-btn" title="Teclas directas (⌫, Tab, Enter, ←, →, Esc)">⌨</button>
+          <div id="popover-keys" class="popover popover-keys hidden">
+            <button class="key-btn" data-key="backspace" data-label="⌫">⌫</button>
+            <button class="key-btn" data-key="tab" data-label="⇥ Tab">⇥ Tab</button>
+            <button class="key-btn" data-key="enter" data-label="↵ Enter">↵</button>
+            <button class="key-btn" data-key="left" data-label="←">←</button>
+            <button class="key-btn" data-key="right" data-label="→">→</button>
+            <button class="key-btn" data-key="escape" data-label="Esc">Esc</button>
+          </div>
         </div>
+
         <div class="popover-anchor">
-          <button id="btn-snippets" class="icon-btn" title="Frases rápidas / plantillas (★)">★</button>
+          <button id="btn-snippets" class="micro-btn" title="Frases rápidas / plantillas (★)">★</button>
           <div id="popover-snippets" class="popover hidden"></div>
         </div>
-        <button id="btn-compact" class="icon-btn" title="Alternar modo compacto">◱</button>
+
+        <div class="popover-anchor">
+          <button id="btn-history" class="micro-btn" title="Historial de los últimos 10 envíos">🕒</button>
+          <div id="popover-history" class="popover hidden"></div>
+        </div>
+
+        <button id="btn-expand" class="micro-btn" title="Mostrar/ocultar cuadro de texto editable">▤</button>
+
+        <div class="popover-anchor">
+          <button id="btn-settings" class="micro-btn" title="Opciones y comportamiento del lápiz">⋯</button>
+          <div id="popover-settings" class="popover popover-settings hidden">
+            <div class="popover-heading">Ajustes rápidos</div>
+
+            <div class="setting-row">
+              <span>Idioma</span>
+              <button id="opt-lang" class="chip-btn">ES</button>
+            </div>
+            <div class="setting-row">
+              <span>Formato oración (Aa)</span>
+              <button id="opt-case" class="chip-btn toggle active">Activo</button>
+            </div>
+            <div class="setting-row">
+              <span>Auto + y pausa</span>
+              <div class="linked-group">
+                <button id="opt-auto" class="chip-btn toggle active">Auto +</button>
+                <button id="opt-delay" class="chip-btn">1.2s</button>
+              </div>
+            </div>
+            <div class="setting-row">
+              <span>Auto-mostrar con lápiz</span>
+              <button id="opt-stylus" class="chip-btn toggle active">Activo</button>
+            </div>
+            <div class="setting-row">
+              <span>Ocultar al tocar fuera</span>
+              <button id="opt-autohide" class="chip-btn toggle active">Activo</button>
+            </div>
+            <div class="setting-row">
+              <span>Auto-transparencia (Ghost)</span>
+              <button id="opt-ghost" class="chip-btn toggle active">Activo</button>
+            </div>
+            <div class="setting-row">
+              <span>Posición automática</span>
+              <button id="opt-dock" class="chip-btn">Junto al lápiz</button>
+            </div>
+            <div class="setting-row">
+              <span>Mantener abierta (Fijo)</span>
+              <button id="opt-keep" class="chip-btn toggle active">Sí</button>
+            </div>
+            <div class="setting-row">
+              <span>Tamaño de letra</span>
+              <button id="opt-font" class="chip-btn">A16</button>
+            </div>
+          </div>
+        </div>
+
+        <button id="btn-close" class="micro-btn close-btn" title="Ocultar (Esc · Ctrl+Alt+W para volver)">✕</button>
       </div>
     </header>
 
-    <!-- Main Content -->
+    <!-- Main Body -->
     <main class="main-content">
-      <!-- 1) Editable Text Box + Side Tools -->
-      <section class="text-row">
+      <!-- Optional Expanded Buffer Row -->
+      <section id="buffer-section" class="text-row hidden">
         <div class="card text-card">
           <textarea
             id="phrase-input"
             class="phrase-box"
-            rows="3"
+            rows="2"
             spellcheck="false"
-            placeholder="El texto reconocido aparecerá aquí…"
+            placeholder="Borrador acumulado (en modo En vivo el texto entra directo en tu app)…"
           ></textarea>
         </div>
         <div class="side-tools">
-          <button id="btn-del-word" class="side-tool" title="Borrar última palabra (o gesto rápido ←)">⌫</button>
-          <button id="btn-fmt-case" class="side-tool" title="Normalizar mayúsculas de todo el cuadro">Aa</button>
-          <button id="btn-clear-text" class="side-tool" title="Vaciar cuadro de texto">🗑</button>
+          <button id="btn-del-word" class="side-tool" title="Borrar última palabra">⌫</button>
+          <button id="btn-fmt-case" class="side-tool" title="Normalizar mayúsculas (Aa)">Aa</button>
+          <button id="btn-clear-text" class="side-tool" title="Vaciar cuadro">🗑</button>
         </div>
       </section>
 
-      <!-- 2) Candidate Suggestions + Punctuation Strip -->
+      <!-- Candidates + Quick Punctuation -->
       <section class="cand-row">
         <div id="cand-list" class="cand-list">
-          <span class="dim-hint">Sugerencias…</span>
+          <span class="dim-hint">Escribe con el lápiz…</span>
         </div>
         <div class="linked-group punct-strip">
-          <button class="punct-btn" data-punct=", " title="Agregar coma">,</button>
-          <button class="punct-btn" data-punct=". " title="Agregar punto">.</button>
-          <button class="punct-btn" data-punct="? " title="Agregar signo de interrogación">?</button>
-          <button class="punct-btn" data-punct="! " title="Agregar exclamación">!</button>
+          <button class="punct-btn" data-punct=", " title="Coma">,</button>
+          <button class="punct-btn" data-punct=". " title="Punto">.</button>
+          <button class="punct-btn" data-punct="? " title="Interrogación">?</button>
+          <button class="punct-btn" data-punct="! " title="Exclamación">!</button>
           <button class="punct-btn" data-punct="&#10;" title="Salto de línea">↵</button>
         </div>
       </section>
 
-      <!-- 3) Pressure-Sensitive Handwriting Canvas -->
+      <!-- Pressure-Sensitive Floating Canvas -->
       <section class="card canvas-card">
         <div class="auto-bar-track">
           <div id="auto-bar-fill" class="auto-bar-fill"></div>
@@ -81,34 +134,22 @@
         <div class="canvas-wrap">
           <canvas id="ink-canvas"></canvas>
           <div id="canvas-placeholder" class="canvas-placeholder">
-            Escribe aquí con el lápiz… · trazo rápido ← borra última palabra
+            Trazo con presión real · gesto rápido ← borra última palabra
           </div>
         </div>
       </section>
 
-      <!-- 4) Bottom Action Bar -->
+      <!-- Compact Action Footer -->
       <footer class="bottom-bar">
-        <button id="btn-undo" class="flat-btn" title="Borrar último trazo del lienzo">Deshacer</button>
-        <button id="btn-clear-canvas" class="flat-btn" title="Limpiar el lienzo">Limpiar</button>
-        <button id="btn-add" class="flat-btn" title="Añadir lo escrito al cuadro superior">+ Añadir</button>
+        <button id="btn-undo" class="flat-btn" title="Deshacer último trazo">Deshacer</button>
+        <button id="btn-clear-canvas" class="flat-btn" title="Limpiar lienzo">Limpiar</button>
+        <button id="btn-quick-bs" class="flat-btn" title="Enviar Backspace directo a la app activa">⌫ App</button>
 
         <div class="spacer"></div>
 
-        <div class="popover-anchor">
-          <button id="btn-keys" class="flat-btn" title="Enviar teclas directas a la otra ventana">Teclas</button>
-          <div id="popover-keys" class="popover popover-keys hidden">
-            <button class="key-btn" data-key="backspace" data-label="⌫" title="Backspace">⌫</button>
-            <button class="key-btn" data-key="tab" data-label="⇥ Tab" title="Tab">⇥ Tab</button>
-            <button class="key-btn" data-key="enter" data-label="↵ Enter" title="Enter">↵ Enter</button>
-            <button class="key-btn" data-key="left" data-label="←" title="Flecha izquierda">←</button>
-            <button class="key-btn" data-key="right" data-label="→" title="Flecha derecha">→</button>
-            <button class="key-btn" data-key="escape" data-label="Esc" title="Escape">Esc</button>
-          </div>
-        </div>
-
-        <button id="btn-copy" class="action-btn" title="Copiar al portapapeles (Ctrl+V)">Copiar</button>
-        <button id="btn-send" class="action-btn" title="Insertar texto en la ventana activa (Ctrl+Enter)">Enviar</button>
-        <button id="btn-send-enter" class="primary-btn" title="Insertar texto y pulsar Enter (Ctrl+Shift+Enter)">Enviar + ↵</button>
+        <button id="btn-copy" class="action-btn" title="Copiar borrador al portapapeles">Copiar</button>
+        <button id="btn-send" class="action-btn" title="Enviar texto en vivo (Ctrl+Enter)">Enviar</button>
+        <button id="btn-send-enter" class="primary-btn" title="Enviar texto + Enter (Ctrl+Shift+Enter)">Enviar + ↵</button>
       </footer>
     </main>
   </div>

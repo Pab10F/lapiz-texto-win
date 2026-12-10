@@ -1,15 +1,19 @@
 mod injector;
 mod recognize;
 mod state;
+mod stylus_watcher;
 mod text_utils;
+mod win_overlay;
 
 use injector::RemoteKey;
 use recognize::RecognizeResponse;
 use state::AppState;
+use std::sync::Arc;
 use std::time::Duration;
+use stylus_watcher::WatcherConfig;
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, Manager, WindowEvent};
+use tauri::{AppHandle, Manager, State, WindowEvent};
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
 use text_utils::StrokePoint;
 
@@ -19,7 +23,15 @@ fn load_app_state() -> AppState {
 }
 
 #[tauri::command]
-fn save_app_state(app_state: AppState) -> Result<(), String> {
+fn save_app_state(
+    app_state: AppState,
+    watcher: State<'_, Arc<WatcherConfig>>,
+) -> Result<(), String> {
+    watcher.update(
+        app_state.auto_show_stylus,
+        app_state.auto_hide_outside,
+        app_state.dock_mode.clone(),
+    );
     state::save_state(app_state)
 }
 
@@ -48,26 +60,21 @@ fn copy_text(text: String) -> Result<(), String> {
     injector::copy_to_clipboard(&text)
 }
 
+/// Injects text directly into the active window WITHOUT hiding or flickering the overlay
+/// (possible because the overlay uses `WS_EX_NOACTIVATE` and never steals keyboard focus).
 #[tauri::command]
 async fn inject_text(
     app: AppHandle,
     text: String,
     send_enter: bool,
-    reopen_after: bool,
+    hide_after: bool,
 ) -> Result<(), String> {
     let _ = injector::copy_to_clipboard(&text);
-
-    if let Some(win) = app.get_webview_window("main") {
-        let _ = win.hide();
-    }
-
-    // Give Windows time to restore focus to the previously active window.
-    tokio::time::sleep(Duration::from_millis(110)).await;
 
     let inject_res = tokio::task::spawn_blocking(move || {
         injector::send_unicode_text(&text)?;
         if send_enter {
-            std::thread::sleep(Duration::from_millis(35));
+            std::thread::sleep(Duration::from_millis(25));
             injector::send_remote_key(RemoteKey::Enter)?;
         }
         Ok::<(), String>(())
@@ -75,38 +82,29 @@ async fn inject_text(
     .await
     .map_err(|e| format!("Error de hilo de inyección: {e}"))?;
 
-    if reopen_after {
-        tokio::time::sleep(Duration::from_millis(90)).await;
+    if hide_after {
         if let Some(win) = app.get_webview_window("main") {
-            let _ = win.show();
-            let _ = win.set_focus();
+            let _ = win.hide();
         }
     }
 
     inject_res
 }
 
+/// Sends a remote key directly to the active window without stealing focus.
 #[tauri::command]
 async fn inject_remote_key(
     app: AppHandle,
     key: RemoteKey,
-    reopen_after: bool,
+    hide_after: bool,
 ) -> Result<(), String> {
-    if let Some(win) = app.get_webview_window("main") {
-        let _ = win.hide();
-    }
-
-    tokio::time::sleep(Duration::from_millis(110)).await;
-
     let res = tokio::task::spawn_blocking(move || injector::send_remote_key(key))
         .await
         .map_err(|e| format!("Error enviando tecla: {e}"))?;
 
-    if reopen_after {
-        tokio::time::sleep(Duration::from_millis(90)).await;
+    if hide_after {
         if let Some(win) = app.get_webview_window("main") {
-            let _ = win.show();
-            let _ = win.set_focus();
+            let _ = win.hide();
         }
     }
 
@@ -120,14 +118,23 @@ fn hide_window(app: AppHandle) {
     }
 }
 
+fn show_main_no_activate(app: &AppHandle) {
+    if let Some(win) = app.get_webview_window("main") {
+        #[cfg(windows)]
+        if let Ok(raw) = win.hwnd() {
+            win_overlay::show_without_focus(win_overlay::hwnd_from_raw(raw.0 as isize));
+            return;
+        }
+        let _ = win.show();
+    }
+}
+
 fn toggle_main_window(app: &AppHandle) {
     if let Some(win) = app.get_webview_window("main") {
         if win.is_visible().unwrap_or(false) {
             let _ = win.hide();
         } else {
-            let _ = win.show();
-            let _ = win.unminimize();
-            let _ = win.set_focus();
+            show_main_no_activate(app);
         }
     }
 }
@@ -135,8 +142,16 @@ fn toggle_main_window(app: &AppHandle) {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let toggle_shortcut = Shortcut::new(Some(Modifiers::CONTROL | Modifiers::ALT), Code::KeyW);
+    let initial_state = state::load_state();
+    let watcher_cfg = Arc::new(WatcherConfig::new(
+        initial_state.auto_show_stylus,
+        initial_state.auto_hide_outside,
+        initial_state.dock_mode.clone(),
+    ));
+    let watcher_for_setup = Arc::clone(&watcher_cfg);
 
     tauri::Builder::default()
+        .manage(watcher_cfg)
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
                 .with_handler(move |app, shortcut, event| {
@@ -147,16 +162,28 @@ pub fn run() {
                 .build(),
         )
         .setup(move |app| {
-            let handle = app.handle();
+            let handle = app.handle().clone();
             let _ = handle.global_shortcut().register(toggle_shortcut);
 
-            let show_item = MenuItem::with_id(app, "toggle", "Mostrar / Ocultar (Ctrl+Alt+W)", true, None::<&str>)?;
-            let quit_item = MenuItem::with_id(app, "quit", "Salir completamente", true, None::<&str>)?;
+            #[cfg(windows)]
+            if let Some(win) = app.get_webview_window("main") {
+                if let Ok(raw) = win.hwnd() {
+                    let hwnd = win_overlay::hwnd_from_raw(raw.0 as isize);
+                    win_overlay::apply_overlay_chrome(hwnd);
+                }
+            }
+
+            stylus_watcher::start_stylus_watcher(handle.clone(), watcher_for_setup);
+
+            let show_item =
+                MenuItem::with_id(app, "toggle", "Mostrar / Ocultar (Ctrl+Alt+W)", true, None::<&str>)?;
+            let quit_item =
+                MenuItem::with_id(app, "quit", "Salir completamente", true, None::<&str>)?;
             let menu = Menu::with_items(app, &[&show_item, &quit_item])?;
 
             let mut tray_builder = TrayIconBuilder::new()
                 .menu(&menu)
-                .tooltip("Lápiz a Texto (Ctrl+Alt+W)")
+                .tooltip("Lápiz a Texto (Ctrl+Alt+W · auto-lápiz activo)")
                 .on_menu_event(|app, event| match event.id.as_ref() {
                     "toggle" => toggle_main_window(app),
                     "quit" => app.exit(0),
