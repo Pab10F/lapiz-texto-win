@@ -598,7 +598,7 @@ async function runRecognize() {
 async function commitWord(word) {
   const clean = word.trim();
   if (!clean) return;
-  if (state.live_mode && !state.expanded_mode) {
+  if (state.live_mode) {
     const out = /[\s]$/.test(clean) ? clean : clean + " ";
     lastLiveInjected = out;
     recordHistory(clean);
@@ -620,7 +620,7 @@ function startAutoCountdown(sourceNote) {
   if (autoRaf !== null) cancelAnimationFrame(autoRaf);
   autoStartMs = performance.now();
   const prefix = sourceNote ? `${sourceNote} · ` : "";
-  const verb = state.live_mode && !state.expanded_mode ? "Enviando en vivo" : "Añadiendo";
+  const verb = state.live_mode ? "Enviando en vivo" : "Añadiendo";
   setStatus(`${prefix}${verb} (${delayLabel()})…`);
 
   const tick = () => {
@@ -1063,7 +1063,7 @@ document.querySelectorAll(".punct-btn").forEach((btn) => {
     if (strokes.length > 0 && candidates.length > 0) {
       await commitWord(candidates[0]);
     }
-    if (state.live_mode && !state.expanded_mode) {
+    if (state.live_mode) {
       await invoke("inject_text", { text: punct, sendEnter: false, hideAfter: false }).catch(() => {});
     } else {
       if (phraseInput.value.endsWith(" ") && /^[,.;:?!]/.test(punct)) {

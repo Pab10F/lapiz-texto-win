@@ -13,15 +13,24 @@ pub fn hwnd_from_raw(raw: isize) -> HWND {
 
 #[cfg(windows)]
 fn is_same_or_child_of(candidate: HWND, owner: HWND) -> bool {
-    use windows::Win32::UI::WindowsAndMessaging::{GetAncestor, GA_ROOT};
+    use windows::Win32::UI::WindowsAndMessaging::{
+        GetAncestor, GetWindowThreadProcessId, GA_ROOT,
+    };
     if candidate.0.is_null() || owner.0.is_null() {
         return false;
     }
     if candidate == owner {
         return true;
     }
-    // SAFETY: `GetAncestor` safely checks the root window of any valid HWND.
-    unsafe { GetAncestor(candidate, GA_ROOT) == owner }
+    // SAFETY: Checking process ID and root ancestor of valid HWNDs.
+    unsafe {
+        let mut cand_pid: u32 = 0;
+        GetWindowThreadProcessId(candidate, Some(&mut cand_pid));
+        if cand_pid == std::process::id() {
+            return true;
+        }
+        GetAncestor(candidate, GA_ROOT) == owner
+    }
 }
 
 /// Returns true for Windows taskbar/desktop/shell chrome windows that should never
