@@ -15,6 +15,7 @@ pub struct AppState {
     pub auto_show_stylus: bool,
     pub auto_hide_outside: bool,
     pub ghost_idle: bool,
+    pub hide_from_capture: bool,
     pub bg_opacity: u8, // 0 (totalmente transparente) .. 100 (sólido)
     pub dock_mode: String, // "cursor" | "bottom"
     pub keep_open: bool,
@@ -37,6 +38,7 @@ impl Default for AppState {
             auto_show_stylus: true,
             auto_hide_outside: true,
             ghost_idle: true,
+            hide_from_capture: true,
             bg_opacity: 20,
             dock_mode: "cursor".to_string(),
             keep_open: true,

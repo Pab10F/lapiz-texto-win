@@ -12,6 +12,7 @@ let state = {
   auto_show_stylus: true,
   auto_hide_outside: true,
   ghost_idle: true,
+  hide_from_capture: true,
   bg_opacity: 20,
   dock_mode: "cursor",
   keep_open: true,
@@ -65,6 +66,7 @@ const optDelay = document.getElementById("opt-delay");
 const optStylus = document.getElementById("opt-stylus");
 const optAutohide = document.getElementById("opt-autohide");
 const optGhost = document.getElementById("opt-ghost");
+const optHideCapture = document.getElementById("opt-hide-capture");
 const optOpacity = document.getElementById("opt-opacity");
 const optOpacityVal = document.getElementById("opt-opacity-val");
 const optDock = document.getElementById("opt-dock");
@@ -115,6 +117,8 @@ function applyUiFromState() {
   optAutohide.textContent = state.auto_hide_outside ? "Activo" : "Off";
   optGhost.classList.toggle("active", state.ghost_idle);
   optGhost.textContent = state.ghost_idle ? "Activo" : "Off";
+  optHideCapture.classList.toggle("active", state.hide_from_capture !== false);
+  optHideCapture.textContent = state.hide_from_capture !== false ? "Activo" : "Off";
   const op = Math.max(0, Math.min(100, Number(state.bg_opacity ?? 20)));
   optOpacity.value = String(op);
   optOpacityVal.textContent = `${op}%`;
@@ -993,6 +997,17 @@ optGhost.addEventListener("click", () => {
   state.ghost_idle = !state.ghost_idle;
   applyUiFromState();
   persistState();
+});
+
+optHideCapture.addEventListener("click", () => {
+  state.hide_from_capture = !(state.hide_from_capture !== false);
+  applyUiFromState();
+  persistState();
+  setStatus(
+    state.hide_from_capture
+      ? "Invisible en capturas de pantalla"
+      : "Visible en capturas de pantalla"
+  );
 });
 
 optDock.addEventListener("click", () => {

@@ -168,6 +168,25 @@ pub fn ensure_target_focused(lapiz_hwnd: HWND) -> bool {
     }
 }
 
+/// Excludes or includes `hwnd` from screenshots and screen capture (Flameshot, Lightshot, etc.)
+/// using Win32 `SetWindowDisplayAffinity` (`WDA_EXCLUDEFROMCAPTURE`).
+#[cfg(windows)]
+pub fn set_exclude_from_capture(hwnd: HWND, exclude: bool) {
+    use windows::Win32::UI::WindowsAndMessaging::{
+        SetWindowDisplayAffinity, WDA_EXCLUDEFROMCAPTURE, WDA_NONE,
+    };
+
+    // SAFETY: `hwnd` is a valid top-level window handle belonging to this process.
+    unsafe {
+        let affinity = if exclude {
+            WDA_EXCLUDEFROMCAPTURE
+        } else {
+            WDA_NONE
+        };
+        let _ = SetWindowDisplayAffinity(hwnd, affinity);
+    }
+}
+
 /// Applies frameless floating overlay styling:
 /// - `WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW` so touching the canvas avoids stealing focus.
 /// - Windows 11 rounded corners (gracefully ignored on Win10).

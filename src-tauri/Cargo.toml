@@ -1,6 +1,6 @@
 [package]
 name = "lapiz-texto-win"
-version = "2.1.0"
+version = "2.2.0"
 description = "Lápiz a Texto para Windows — overlay flotante con presión real y detección automática de lápiz"
 authors = ["Pablo Fuentes"]
 license = "MIT"

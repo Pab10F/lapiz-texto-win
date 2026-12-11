@@ -29,6 +29,7 @@ fn load_app_state() -> AppState {
 
 #[tauri::command]
 fn save_app_state(
+    app: AppHandle,
     app_state: AppState,
     watcher: State<'_, Arc<WatcherConfig>>,
 ) -> Result<(), String> {
@@ -37,6 +38,15 @@ fn save_app_state(
         app_state.auto_hide_outside,
         app_state.dock_mode.clone(),
     );
+    #[cfg(windows)]
+    if let Some(win) = app.get_webview_window("main") {
+        if let Ok(raw) = win.hwnd() {
+            win_overlay::set_exclude_from_capture(
+                win_overlay::hwnd_from_raw(raw.0 as isize),
+                app_state.hide_from_capture,
+            );
+        }
+    }
     state::save_state(app_state)
 }
 
@@ -233,6 +243,7 @@ fn toggle_main_window(app: &AppHandle) {
 pub fn run() {
     let toggle_shortcut = Shortcut::new(Some(Modifiers::CONTROL | Modifiers::ALT), Code::KeyW);
     let initial_state = state::load_state();
+    let initial_hide_capture = initial_state.hide_from_capture;
     let watcher_cfg = Arc::new(WatcherConfig::new(
         initial_state.auto_show_stylus,
         initial_state.auto_hide_outside,
@@ -260,6 +271,7 @@ pub fn run() {
                 if let Ok(raw) = win.hwnd() {
                     let hwnd = win_overlay::hwnd_from_raw(raw.0 as isize);
                     win_overlay::apply_overlay_chrome(hwnd);
+                    win_overlay::set_exclude_from_capture(hwnd, initial_hide_capture);
                 }
             }
 
