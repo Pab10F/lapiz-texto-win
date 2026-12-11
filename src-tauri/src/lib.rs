@@ -18,6 +18,11 @@ use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut,
 use text_utils::StrokePoint;
 
 #[tauri::command]
+fn get_app_version() -> &'static str {
+    env!("CARGO_PKG_VERSION")
+}
+
+#[tauri::command]
 fn load_app_state() -> AppState {
     state::load_state()
 }
@@ -268,7 +273,7 @@ pub fn run() {
 
             let mut tray_builder = TrayIconBuilder::new()
                 .menu(&menu)
-                .tooltip("Lápiz a Texto (Ctrl+Alt+W · auto-lápiz activo)")
+                .tooltip(concat!("Lápiz a Texto v", env!("CARGO_PKG_VERSION"), " (Ctrl+Alt+W)"))
                 .on_menu_event(|app, event| match event.id.as_ref() {
                     "toggle" => toggle_main_window(app),
                     "quit" => app.exit(0),
@@ -299,6 +304,7 @@ pub fn run() {
             }
         })
         .invoke_handler(tauri::generate_handler![
+            get_app_version,
             load_app_state,
             save_app_state,
             recognize_handwriting,

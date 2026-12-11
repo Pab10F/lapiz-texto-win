@@ -237,9 +237,9 @@ button:active {
 
 .phrase-box {
   width: 100%;
-  min-height: 52px;
-  max-height: 82px;
-  padding: 6px 10px;
+  min-height: 44px;
+  max-height: 64px;
+  padding: 5px 10px;
   background: transparent;
   border: none;
   outline: none;
@@ -336,7 +336,7 @@ button:active {
 /* Canvas — always comfortably visible */
 .canvas-card {
   flex: 1;
-  min-height: 115px;
+  min-height: 96px;
   display: flex;
   flex-direction: column;
   background: var(--bg-canvas);
@@ -567,6 +567,23 @@ button:active {
 
 .key-btn:hover {
   background: var(--bg-hover);
+}
+
+.popover-heading-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.version-badge {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--accent);
+  background: var(--accent-bg);
+  border: 1px solid var(--accent-border);
+  border-radius: 999px;
+  padding: 1px 7px;
 }
 
 .popover-heading {

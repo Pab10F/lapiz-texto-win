@@ -249,6 +249,8 @@ function bindResizeHandle(el, mode) {
     if (!sz) return;
     const dpr = window.devicePixelRatio || 1;
     const isExpanded = state.expanded_mode || !state.live_mode;
+    const minW = Math.round((isExpanded ? 560 : 500) * dpr);
+    const minH = Math.round((isExpanded ? 370 : 235) * dpr);
     resizeState = {
       pointerId: ev.pointerId,
       mode,
@@ -256,8 +258,8 @@ function bindResizeHandle(el, mode) {
       startScreenY: ev.screenY,
       startW: sz[0],
       startH: sz[1],
-      minW: Math.round((isExpanded ? 540 : 500) * dpr),
-      minH: Math.round((isExpanded ? 340 : 235) * dpr),
+      minW,
+      minH,
       dpr,
     };
   });
@@ -1150,6 +1152,14 @@ window.addEventListener("resize", () => {
 // Init
 // ============================================================
 (async function init() {
+  let appVer = "2.1.0";
+  try {
+    const v = await invoke("get_app_version");
+    if (v) appVer = v;
+  } catch (_) {}
+  const badge = document.getElementById("app-version-badge");
+  if (badge) badge.textContent = `v${appVer}`;
+
   try {
     const loaded = await invoke("load_app_state");
     if (loaded) state = { ...state, ...loaded };
@@ -1158,5 +1168,6 @@ window.addEventListener("resize", () => {
   }
   applyUiFromState();
   await applyWindowSizeForMode();
+  setStatus(`v${appVer} · ${state.auto_show_stylus ? "Auto-lápiz" : "Listo"}`);
   wakeFromGhost();
 })();

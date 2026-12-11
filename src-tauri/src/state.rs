@@ -68,8 +68,8 @@ impl AppState {
         self.bg_opacity = self.bg_opacity.min(100);
         self.bar_size[0] = self.bar_size[0].clamp(500, 1800);
         self.bar_size[1] = self.bar_size[1].clamp(235, 520);
-        self.expanded_size[0] = self.expanded_size[0].clamp(540, 2200);
-        self.expanded_size[1] = self.expanded_size[1].clamp(340, 1000);
+        self.expanded_size[0] = self.expanded_size[0].clamp(560, 2200);
+        self.expanded_size[1] = self.expanded_size[1].clamp(370, 1000);
         self.history.truncate(10);
         self.snippets.truncate(20);
     }
