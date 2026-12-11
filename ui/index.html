@@ -8,6 +8,12 @@
 </head>
 <body>
   <div id="app" class="app-shell">
+    <!-- Minimized Floating Pill (1 tap to restore, drag to move) -->
+    <div id="mini-pill" class="mini-pill hidden" title="Toca para restaurar · Arrastra para mover">
+      <span class="mini-pill-icon">✎</span>
+      <span class="mini-pill-label">Lápiz</span>
+    </div>
+
     <!-- Slim Draggable Overlay Bar -->
     <header id="drag-bar" class="overlay-bar">
       <div class="bar-left">
@@ -100,7 +106,8 @@
           </div>
         </div>
 
-        <button id="btn-close" class="micro-btn close-btn" title="Ocultar (Esc · Ctrl+Alt+W para volver)">✕</button>
+        <button id="btn-minimize" class="micro-btn" title="Minimizar a pastilla flotante">─</button>
+        <button id="btn-close" class="micro-btn close-btn" title="Ocultar a la bandeja (Esc · Ctrl+Alt+W para volver)">✕</button>
       </div>
     </header>
 

@@ -387,8 +387,8 @@ pub fn set_window_size_no_activate(hwnd: HWND, w: i32, h: i32) {
         SetWindowPos, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE,
     };
 
-    let clamped_w = w.clamp(480, 2400);
-    let clamped_h = h.clamp(235, 1400);
+    let clamped_w = w.clamp(80, 2400);
+    let clamped_h = h.clamp(32, 1400);
 
     // SAFETY: `hwnd` is a valid top-level window handle.
     unsafe {

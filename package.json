@@ -1,6 +1,6 @@
 {
   "name": "lapiz-texto-win",
-  "version": "2.2.0",
+  "version": "2.3.0",
   "private": true,
   "description": "Lápiz a Texto para Windows — escritura a mano con lápiz óptico a texto en todo el sistema (Rust + Tauri v2)",
   "scripts": {

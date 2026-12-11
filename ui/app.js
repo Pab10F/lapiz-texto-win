@@ -38,6 +38,7 @@ let autoStartMs = 0;
 let ghostTimer = null;
 let lastAutoRange = null;
 let lastLiveInjected = "";
+let isMinimized = false;
 
 // DOM elements
 const appShell = document.getElementById("app");
@@ -53,6 +54,8 @@ const autoBarFill = document.getElementById("auto-bar-fill");
 const btnLive = document.getElementById("btn-live");
 const btnGlass = document.getElementById("btn-glass");
 const btnExpand = document.getElementById("btn-expand");
+const btnMinimize = document.getElementById("btn-minimize");
+const miniPill = document.getElementById("mini-pill");
 const popHistory = document.getElementById("popover-history");
 const popSnippets = document.getElementById("popover-snippets");
 const popKeys = document.getElementById("popover-keys");
@@ -90,6 +93,7 @@ async function persistState() {
 }
 
 function rememberCurrentSize() {
+  if (isMinimized) return;
   const w = Math.round(window.innerWidth);
   const h = Math.round(window.innerHeight);
   const isExpanded = state.expanded_mode || !state.live_mode;
@@ -916,6 +920,75 @@ btnExpand.addEventListener("click", async () => {
   applyUiFromState();
   await applyWindowSizeForMode();
   persistState();
+});
+
+async function setMinimized(minimized) {
+  if (isMinimized === minimized) return;
+  if (minimized) {
+    rememberCurrentSize();
+    closeAllPopovers();
+    isMinimized = true;
+    appShell.classList.add("minimized");
+    miniPill.classList.remove("hidden");
+    const dpr = window.devicePixelRatio || 1;
+    await invoke("set_window_size", {
+      w: Math.round(104 * dpr),
+      h: Math.round(38 * dpr),
+    }).catch(() => {});
+  } else {
+    isMinimized = false;
+    appShell.classList.remove("minimized");
+    miniPill.classList.add("hidden");
+    await applyWindowSizeForMode();
+    resizeCanvas();
+    wakeFromGhost();
+  }
+}
+
+btnMinimize.addEventListener("click", () => setMinimized(true));
+
+// Mini-pill: drag to reposition, or tap (<6px move) to restore
+let pillDrag = null;
+miniPill.addEventListener("pointerdown", async (ev) => {
+  if (ev.button !== 0 && ev.pointerType === "mouse") return;
+  miniPill.setPointerCapture(ev.pointerId);
+  const pos = await invoke("get_window_pos").catch(() => null);
+  pillDrag = {
+    pointerId: ev.pointerId,
+    startX: ev.screenX,
+    startY: ev.screenY,
+    winX: pos ? pos[0] : 0,
+    winY: pos ? pos[1] : 0,
+    hasPos: !!pos,
+    moved: false,
+    dpr: window.devicePixelRatio || 1,
+  };
+});
+
+miniPill.addEventListener("pointermove", (ev) => {
+  if (!pillDrag || ev.pointerId !== pillDrag.pointerId) return;
+  const dx = ev.screenX - pillDrag.startX;
+  const dy = ev.screenY - pillDrag.startY;
+  if (!pillDrag.moved && Math.hypot(dx, dy) > 6) {
+    pillDrag.moved = true;
+  }
+  if (pillDrag.moved && pillDrag.hasPos) {
+    invoke("set_window_pos", {
+      x: pillDrag.winX + Math.round(dx * pillDrag.dpr),
+      y: pillDrag.winY + Math.round(dy * pillDrag.dpr),
+    }).catch(() => {});
+  }
+});
+
+miniPill.addEventListener("pointerup", (ev) => {
+  if (!pillDrag || ev.pointerId !== pillDrag.pointerId) return;
+  const wasTap = !pillDrag.moved;
+  pillDrag = null;
+  if (wasTap) setMinimized(false);
+});
+
+miniPill.addEventListener("pointercancel", () => {
+  pillDrag = null;
 });
 
 document.getElementById("btn-close").addEventListener("click", async () => {
