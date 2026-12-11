@@ -351,6 +351,51 @@ pub fn get_window_pos(hwnd: HWND) -> Option<(i32, i32)> {
     }
 }
 
+/// Restores `hwnd` to saved physical coordinates `(x, y)` clamped safely inside
+/// the nearest currently connected monitor's work area (handles disconnected displays).
+#[cfg(windows)]
+pub fn restore_window_pos_clamped(hwnd: HWND, x: i32, y: i32) {
+    use std::mem::size_of;
+    use windows::Win32::Graphics::Gdi::{
+        GetMonitorInfoW, MonitorFromPoint, MONITORINFO, MONITOR_DEFAULTTONEAREST,
+    };
+    use windows::Win32::UI::WindowsAndMessaging::{
+        GetWindowRect, SetWindowPos, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOSIZE,
+    };
+
+    // SAFETY: Standard Win32 monitor/rect queries with initialized structs.
+    unsafe {
+        let mut rect = RECT::default();
+        let (win_w, win_h) = if GetWindowRect(hwnd, &mut rect).is_ok() {
+            ((rect.right - rect.left).max(100), (rect.bottom - rect.top).max(38))
+        } else {
+            (680, 275)
+        };
+
+        let monitor = MonitorFromPoint(POINT { x, y }, MONITOR_DEFAULTTONEAREST);
+        let mut mi = MONITORINFO {
+            cbSize: size_of::<MONITORINFO>() as u32,
+            ..Default::default()
+        };
+        if !GetMonitorInfoW(monitor, &mut mi).as_bool() {
+            return;
+        }
+        let work = mi.rcWork;
+        let clamped_x = x.clamp(work.left, (work.right - win_w).max(work.left));
+        let clamped_y = y.clamp(work.top, (work.bottom - win_h).max(work.top));
+
+        let _ = SetWindowPos(
+            hwnd,
+            HWND_TOPMOST,
+            clamped_x,
+            clamped_y,
+            0,
+            0,
+            SWP_NOSIZE | SWP_NOACTIVATE,
+        );
+    }
+}
+
 /// Moves `hwnd` to physical screen coordinates `(x, y)` without activating or stealing focus.
 #[cfg(windows)]
 pub fn set_window_pos_no_activate(hwnd: HWND, x: i32, y: i32) {

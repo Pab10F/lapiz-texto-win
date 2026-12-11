@@ -133,6 +133,39 @@ fn make_vk_input(
     }
 }
 
+#[cfg(windows)]
+pub fn send_backspaces_and_text(delete_chars: usize, replacement: &str) -> Result<(), String> {
+    use std::mem::size_of;
+    use windows::Win32::UI::Input::KeyboardAndMouse::{SendInput, INPUT, VK_BACK};
+
+    let count = delete_chars.min(256);
+    if count > 0 {
+        let mut bs_inputs: Vec<INPUT> = Vec::with_capacity(count * 2);
+        for _ in 0..count {
+            bs_inputs.push(make_vk_input(VK_BACK, false));
+            bs_inputs.push(make_vk_input(VK_BACK, true));
+        }
+        // SAFETY: `bs_inputs` is a contiguous initialized slice of Win32 `INPUT` structs.
+        let sent = unsafe { SendInput(&bs_inputs, size_of::<INPUT>() as i32) };
+        if sent == 0 {
+            return Err("SendInput no pudo borrar la palabra anterior".to_string());
+        }
+        if !replacement.is_empty() {
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+    }
+
+    if !replacement.is_empty() {
+        send_unicode_text(replacement)?;
+    }
+    Ok(())
+}
+
+#[cfg(not(windows))]
+pub fn send_backspaces_and_text(_delete_chars: usize, _replacement: &str) -> Result<(), String> {
+    Err("Inyección Win32 disponible solo en Windows".to_string())
+}
+
 #[cfg(not(windows))]
 pub fn send_unicode_text(_text: &str) -> Result<(), String> {
     Err("Inyección Win32 disponible solo en Windows".to_string())

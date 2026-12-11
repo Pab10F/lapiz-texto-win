@@ -24,6 +24,7 @@ pub struct AppState {
     pub font_size: u32,
     pub bar_size: [u32; 2],
     pub expanded_size: [u32; 2],
+    pub last_pos: Option<[i32; 2]>,
     pub history: Vec<String>,
     pub snippets: Vec<String>,
 }
@@ -47,6 +48,7 @@ impl Default for AppState {
             font_size: 16,
             bar_size: [680, 275],
             expanded_size: [760, 410],
+            last_pos: None,
             history: Vec::new(),
             snippets: Vec::new(),
         }

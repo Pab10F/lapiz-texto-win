@@ -123,6 +123,45 @@ async fn inject_text(
     inject_res
 }
 
+/// Atomically deletes `delete_chars` characters via Backspace and injects `replacement`
+/// into the active external window (used for 1-tap live correction and swipe-left delete).
+#[tauri::command]
+async fn replace_live_text(
+    app: AppHandle,
+    delete_chars: usize,
+    replacement: String,
+) -> Result<(), String> {
+    if !replacement.is_empty() {
+        let _ = injector::copy_to_clipboard(&replacement);
+    }
+
+    #[cfg(windows)]
+    let lapiz_raw: Option<isize> = app
+        .get_webview_window("main")
+        .and_then(|w| w.hwnd().ok())
+        .map(|h| h.0 as isize);
+
+    let (res, did_hide) = tokio::task::spawn_blocking(move || {
+        #[cfg(windows)]
+        let hid = lapiz_raw
+            .map(|r| win_overlay::ensure_target_focused(win_overlay::hwnd_from_raw(r)))
+            .unwrap_or(false);
+        #[cfg(not(windows))]
+        let hid = false;
+
+        (injector::send_backspaces_and_text(delete_chars, &replacement), hid)
+    })
+    .await
+    .map_err(|e| format!("Error reemplazando texto en vivo: {e}"))?;
+
+    if did_hide {
+        tokio::time::sleep(Duration::from_millis(70)).await;
+        show_main_no_activate(&app);
+    }
+
+    res
+}
+
 /// Sends a remote key directly to the active external window, restoring focus if WebView2 stole it.
 #[tauri::command]
 async fn inject_remote_key(
@@ -204,6 +243,20 @@ fn set_window_pos(app: AppHandle, x: i32, y: i32) {
     if let Some(win) = app.get_webview_window("main") {
         if let Ok(raw) = win.hwnd() {
             win_overlay::set_window_pos_no_activate(
+                win_overlay::hwnd_from_raw(raw.0 as isize),
+                x,
+                y,
+            );
+        }
+    }
+}
+
+#[tauri::command]
+fn restore_window_pos(app: AppHandle, x: i32, y: i32) {
+    #[cfg(windows)]
+    if let Some(win) = app.get_webview_window("main") {
+        if let Ok(raw) = win.hwnd() {
+            win_overlay::restore_window_pos_clamped(
                 win_overlay::hwnd_from_raw(raw.0 as isize),
                 x,
                 y,
@@ -343,12 +396,14 @@ pub fn run() {
             check_swipe_delete,
             copy_text,
             inject_text,
+            replace_live_text,
             inject_remote_key,
             hide_window,
             set_minimized_flag,
             quit_app,
             get_window_pos,
             set_window_pos,
+            restore_window_pos,
             get_window_size,
             set_window_size,
         ])

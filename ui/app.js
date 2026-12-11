@@ -21,6 +21,7 @@ let state = {
   font_size: 16,
   bar_size: [680, 275],
   expanded_size: [760, 410],
+  last_pos: null,
   history: [],
   snippets: [],
 };
@@ -38,6 +39,7 @@ let autoStartMs = 0;
 let ghostTimer = null;
 let lastAutoRange = null;
 let lastLiveInjected = "";
+let canReplaceLastLive = false;
 let isMinimized = false;
 
 // DOM elements
@@ -236,10 +238,18 @@ dragBar.addEventListener("pointermove", (ev) => {
   invoke("set_window_pos", { x: dragState.winX + dx, y: dragState.winY + dy }).catch(() => {});
 });
 
+async function rememberCurrentPos() {
+  const pos = await invoke("get_window_pos").catch(() => null);
+  if (pos && Array.isArray(pos) && pos.length === 2) {
+    state.last_pos = [pos[0], pos[1]];
+  }
+}
+
 function endDrag(ev) {
   if (!dragState || ev.pointerId !== dragState.pointerId) return;
   dragState = null;
   dragBar.classList.remove("dragging");
+  rememberCurrentPos().then(persistState);
 }
 
 dragBar.addEventListener("pointerup", endDrag);
@@ -459,6 +469,7 @@ canvas.addEventListener("pointerdown", (ev) => {
   }
   cancelTimers();
   lastAutoRange = null;
+  canReplaceLastLive = false;
 
   const pt = getEventPoint(ev);
   currentStroke = [pt];
@@ -496,11 +507,10 @@ async function finishStroke(ev) {
           deleteLastWord();
           setStatus("⌫ Palabra borrada (gesto ←)");
         } else if (state.live_mode && lastLiveInjected.length > 0) {
-          const count = lastLiveInjected.length;
+          const count = [...lastLiveInjected].length;
           lastLiveInjected = "";
-          for (let i = 0; i < count; i++) {
-            await invoke("inject_remote_key", { key: "backspace", hideAfter: false });
-          }
+          canReplaceLastLive = false;
+          await invoke("replace_live_text", { deleteChars: count, replacement: "" }).catch(() => {});
           setStatus("⌫ Última palabra borrada en vivo");
         } else {
           await invoke("inject_remote_key", { key: "backspace", hideAfter: false });
@@ -615,6 +625,7 @@ async function commitWord(word) {
   if (state.live_mode) {
     const out = /[\s]$/.test(clean) ? clean : clean + " ";
     lastLiveInjected = out;
+    canReplaceLastLive = true;
     recordHistory(clean);
     clearCanvasOnly();
     try {
@@ -708,6 +719,19 @@ function renderCandidates(list) {
       cancelTimers();
       if (strokes.length > 0) {
         await commitWord(text);
+      } else if (state.live_mode && canReplaceLastLive && lastLiveInjected.length > 0) {
+        const clean = text.trim();
+        if (!clean) return;
+        const newOut = /[\s]$/.test(clean) ? clean : clean + " ";
+        const deleteChars = [...lastLiveInjected].length;
+        lastLiveInjected = newOut;
+        recordHistory(clean);
+        try {
+          await invoke("replace_live_text", { deleteChars, replacement: newOut });
+          setStatus(`✓ Corregido en vivo a «${clean}»`);
+        } catch (err) {
+          setStatus(`Error corrigiendo: ${err}`);
+        }
       } else if (lastAutoRange) {
         replaceLastAutoRange(text);
         setStatus(`Corregido a «${text}»`);
@@ -990,7 +1014,11 @@ miniPill.addEventListener("pointerup", (ev) => {
   if (!pillDrag || ev.pointerId !== pillDrag.pointerId) return;
   const wasTap = !pillDrag.moved;
   pillDrag = null;
-  if (wasTap) setMinimized(false);
+  if (wasTap) {
+    setMinimized(false);
+  } else {
+    rememberCurrentPos().then(persistState);
+  }
 });
 
 miniPill.addEventListener("pointercancel", () => {
@@ -1275,6 +1303,12 @@ window.addEventListener("resize", () => {
 
   applyUiFromState();
   await applyWindowSizeForMode();
+  if (Array.isArray(state.last_pos) && state.last_pos.length === 2) {
+    await invoke("restore_window_pos", {
+      x: state.last_pos[0],
+      y: state.last_pos[1],
+    }).catch(() => {});
+  }
   setStatus(`v${appVer} · ${state.auto_show_stylus ? "Auto-lápiz" : "Listo"}`);
   wakeFromGhost();
 })();
