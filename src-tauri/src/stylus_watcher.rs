@@ -1,10 +1,11 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Emitter, Manager};
 
 pub struct WatcherConfig {
     pub auto_show_stylus: AtomicBool,
     pub auto_hide_outside: AtomicBool,
+    pub is_minimized: AtomicBool,
     pub dock_mode: Mutex<String>,
 }
 
@@ -13,6 +14,7 @@ impl WatcherConfig {
         Self {
             auto_show_stylus: AtomicBool::new(auto_show_stylus),
             auto_hide_outside: AtomicBool::new(auto_hide_outside),
+            is_minimized: AtomicBool::new(false),
             dock_mode: Mutex::new(dock_mode),
         }
     }
@@ -25,6 +27,10 @@ impl WatcherConfig {
         if let Ok(mut guard) = self.dock_mode.lock() {
             *guard = dock_mode;
         }
+    }
+
+    pub fn set_minimized(&self, minimized: bool) {
+        self.is_minimized.store(minimized, Ordering::Relaxed);
     }
 }
 
@@ -109,6 +115,7 @@ pub fn start_stylus_watcher(app: AppHandle, config: Arc<WatcherConfig>) {
             crate::win_overlay::remember_foreground_if_external(hwnd);
 
             let is_visible = win.is_visible().unwrap_or(false);
+            let is_minimized = config.is_minimized.load(Ordering::Relaxed);
             let auto_show = config.auto_show_stylus.load(Ordering::Relaxed);
             let auto_hide = config.auto_hide_outside.load(Ordering::Relaxed);
 
@@ -119,6 +126,11 @@ pub fn start_stylus_watcher(app: AppHandle, config: Arc<WatcherConfig>) {
                     .unwrap_or(false);
 
                 if is_editable {
+                    if is_minimized {
+                        config.set_minimized(false);
+                        let _ = win.emit("restore-from-pill", ());
+                        std::thread::sleep(std::time::Duration::from_millis(35));
+                    }
                     let dock = config
                         .dock_mode
                         .lock()
@@ -126,10 +138,10 @@ pub fn start_stylus_watcher(app: AppHandle, config: Arc<WatcherConfig>) {
                         .unwrap_or_else(|_| "cursor".to_string());
                     crate::win_overlay::position_overlay(hwnd, tap.x, tap.y, &dock);
                     crate::win_overlay::show_without_focus(hwnd);
-                } else if is_visible && auto_hide {
+                } else if is_visible && !is_minimized && auto_hide {
                     let _ = win.hide();
                 }
-            } else if is_visible && auto_hide {
+            } else if is_visible && !is_minimized && auto_hide {
                 let _ = win.hide();
             }
         }

@@ -164,8 +164,27 @@ async fn inject_remote_key(
 #[tauri::command]
 fn hide_window(app: AppHandle) {
     if let Some(win) = app.get_webview_window("main") {
+        #[cfg(windows)]
+        if let Ok(raw) = win.hwnd() {
+            unsafe {
+                let _ = windows::Win32::UI::WindowsAndMessaging::ShowWindow(
+                    win_overlay::hwnd_from_raw(raw.0 as isize),
+                    windows::Win32::UI::WindowsAndMessaging::SW_HIDE,
+                );
+            }
+        }
         let _ = win.hide();
     }
+}
+
+#[tauri::command]
+fn set_minimized_flag(minimized: bool, watcher: State<'_, Arc<WatcherConfig>>) {
+    watcher.set_minimized(minimized);
+}
+
+#[tauri::command]
+fn quit_app(app: AppHandle) {
+    app.exit(0);
 }
 
 #[tauri::command]
@@ -326,6 +345,8 @@ pub fn run() {
             inject_text,
             inject_remote_key,
             hide_window,
+            set_minimized_flag,
+            quit_app,
             get_window_pos,
             set_window_pos,
             get_window_size,

@@ -1,5 +1,5 @@
 const { invoke } = window.__TAURI__.core;
-const { getCurrentWindow, LogicalSize } = window.__TAURI__.window;
+const { listen } = window.__TAURI__.event;
 
 const AUTO_DELAY_PRESETS = [800, 1200, 1800];
 const FONT_SIZE_PRESETS = [14, 16, 19, 22, 26];
@@ -142,8 +142,12 @@ function applyUiFromState() {
 
 async function applyWindowSizeForMode() {
   const [w, h] = state.expanded_mode || !state.live_mode ? state.expanded_size : state.bar_size;
+  const dpr = window.devicePixelRatio || 1;
   try {
-    await getCurrentWindow().setSize(new LogicalSize(w, h));
+    await invoke("set_window_size", {
+      w: Math.round(w * dpr),
+      h: Math.round(h * dpr),
+    });
   } catch (_) {}
 }
 
@@ -928,6 +932,7 @@ async function setMinimized(minimized) {
     rememberCurrentSize();
     closeAllPopovers();
     isMinimized = true;
+    invoke("set_minimized_flag", { minimized: true }).catch(() => {});
     appShell.classList.add("minimized");
     miniPill.classList.remove("hidden");
     const dpr = window.devicePixelRatio || 1;
@@ -937,6 +942,7 @@ async function setMinimized(minimized) {
     }).catch(() => {});
   } else {
     isMinimized = false;
+    invoke("set_minimized_flag", { minimized: false }).catch(() => {});
     appShell.classList.remove("minimized");
     miniPill.classList.add("hidden");
     await applyWindowSizeForMode();
@@ -991,10 +997,13 @@ miniPill.addEventListener("pointercancel", () => {
   pillDrag = null;
 });
 
-document.getElementById("btn-close").addEventListener("click", async () => {
+const btnClose = document.getElementById("btn-close");
+btnClose.addEventListener("pointerdown", (ev) => ev.stopPropagation());
+btnClose.addEventListener("click", async (ev) => {
+  ev.stopPropagation();
   rememberCurrentSize();
   await persistState();
-  await invoke("hide_window");
+  await invoke("quit_app").catch(() => {});
 });
 
 optLang.addEventListener("click", () => {
@@ -1154,6 +1163,10 @@ document.querySelectorAll(".punct-btn").forEach((btn) => {
       await commitWord(candidates[0]);
     }
     if (state.live_mode) {
+      if (/^[,.;:?!]/.test(punct) && /\s$/.test(lastLiveInjected)) {
+        await invoke("inject_remote_key", { key: "backspace", hideAfter: false }).catch(() => {});
+      }
+      lastLiveInjected = punct;
       await invoke("inject_text", { text: punct, sendEnter: false, hideAfter: false }).catch(() => {});
     } else {
       if (phraseInput.value.endsWith(" ") && /^[,.;:?!]/.test(punct)) {
@@ -1254,6 +1267,12 @@ window.addEventListener("resize", () => {
   } catch (err) {
     console.error("load_app_state:", err);
   }
+  try {
+    await listen("restore-from-pill", () => {
+      if (isMinimized) setMinimized(false);
+    });
+  } catch (_) {}
+
   applyUiFromState();
   await applyWindowSizeForMode();
   setStatus(`v${appVer} · ${state.auto_show_stylus ? "Auto-lápiz" : "Listo"}`);
